@@ -160,7 +160,7 @@ export function localRulesSummary(active, base) {
     baseVersion,
     baseVersionCurrent: (base?.version ?? 0) === baseVersion,
     baseVersionNumber: base?.version ?? 0,
-    path: isLocal ? (active.path ?? localRulesPath()) : '',
+    path: isLocal ? (active.path ?? localRulesPath()) : localRulesPath(),
     exists: isLocal,
     hasBackup: hasLocalBackup(),
     updatedAt: active?.updatedAt ?? '',

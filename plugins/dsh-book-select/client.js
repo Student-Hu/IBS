@@ -204,6 +204,29 @@ window.__ModuleLoader__.load({
       proposalWithdrawn: '提案已撤回，从候选区移除了。',
       proposalUpdated: '已更新同内容的待审提案的证据（没有新增一条）。',
       proposalFilterAll: '全部',
+      localRulesTitle: '本地规则集',
+      localRulesNone: '当前生效的是插件自带的规则集。',
+      localRulesHint: '你的改动会单独存成一份本地规则，插件自带的规则集保持只读。',
+      localRulesVersion: '本地版本 v{version}',
+      localRulesChanges: '本地改动 {count} 条',
+      localRulesBase: '基于基线 v{version}',
+      localRulesBaseCurrent: '与当前基线一致。',
+      localRulesBaseOutdated: '基线已更新到 v{version}，建议用新基线重建。',
+      localRulesRollback: '回滚上一版',
+      localRulesRebuild: '用新基线重建',
+      localRulesCopyPath: '复制文件路径',
+      localRulesCopied: '文件路径已复制。',
+      localRulesApplied: '本地规则已更新，下次判定即生效。',
+      localRulesRolledBack: '已回滚到上一版本地规则。',
+      localRulesRebuilt: '已按当前基线重建本地规则。',
+      localPlanAsk: '让模型给出修改方案',
+      localPlanBusy: '模型正在想…',
+      localPlanAnalysis: '模型分析',
+      localPlanChanges: '将要改动',
+      localPlanApply: '确认应用',
+      localPlanDiscard: '放弃方案',
+      localPlanNone: '模型没有给出可用的改动。',
+      localPlanRejected: '被拒绝的改动',
       qaTitle: '针对规则与设计提问',
       qaHint: '回答只依据规则原文与本插件的实现说明；规则没写到的地方会直接说「规则未覆盖」，不做编造。',
       qaPlaceholder: '例如：为什么 I 类只保留这 15 家出版社？批大小调大有什么风险？',
@@ -403,6 +426,29 @@ window.__ModuleLoader__.load({
       proposalWithdrawn: 'The proposal was withdrawn and left the candidate area.',
       proposalUpdated: 'Updated the evidence of the pending proposal with the same content (no new card was filed).',
       proposalFilterAll: 'All',
+      localRulesTitle: 'Local rule overlay',
+      localRulesNone: 'The rule set shipped with the plugin is in force.',
+      localRulesHint: 'Your changes are kept in a separate local rule set; the bundled one stays read-only.',
+      localRulesVersion: 'Local v{version}',
+      localRulesChanges: '{count} local changes',
+      localRulesBase: 'Based on baseline v{version}',
+      localRulesBaseCurrent: 'Matches the current baseline.',
+      localRulesBaseOutdated: 'The baseline moved to v{version}; rebuilding puts your rules on it.',
+      localRulesRollback: 'Undo last change',
+      localRulesRebuild: 'Rebuild on the new baseline',
+      localRulesCopyPath: 'Copy the file path',
+      localRulesCopied: 'The file path is on your clipboard.',
+      localRulesApplied: 'The local rules are updated; the next screening run uses them.',
+      localRulesRolledBack: 'Rolled back to the previous local rules.',
+      localRulesRebuilt: 'The local rules were rebuilt on the current baseline.',
+      localPlanAsk: 'Ask the model for a change plan',
+      localPlanBusy: 'The model is thinking…',
+      localPlanAnalysis: 'Model analysis',
+      localPlanChanges: 'Proposed changes',
+      localPlanApply: 'Apply',
+      localPlanDiscard: 'Discard the plan',
+      localPlanNone: 'The model proposed no usable change.',
+      localPlanRejected: 'Rejected changes',
       qaTitle: 'Ask about the rules and the design',
       qaHint: 'Answers are grounded in the rule text and this plugin’s implementation; anything the rules do not cover is stated plainly.',
       qaPlaceholder: 'e.g. why does class I keep only those publishers? what breaks when the batch grows?',
@@ -558,6 +604,16 @@ window.__ModuleLoader__.load({
       .bsx-proposal-filter.active { color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-brand-primary); font-weight:500; }
       .bsx-proposal-empty { display:flex; flex-direction:column; gap:6px; align-items:flex-start; padding:4px 0 2px; }
       .bsx-btn.danger { color: var(--dsw-alias-state-error-primary); border-color: var(--dsw-alias-state-error-primary); }
+      .bsx-local-path { margin-top:6px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:11px; color: var(--dsw-alias-label-secondary); word-break:break-all; }
+      .bsx-local-warn { margin-top:6px; padding:6px 9px; border-radius:7px; border:1px solid var(--dsw-alias-border-l2); border-left:3px solid var(--dsw-alias-state-warn-primary); color: var(--dsw-alias-label-secondary); font-size:11.5px; }
+      .bsx-local-actions { display:flex; gap:8px; margin-top:9px; align-items:center; flex-wrap:wrap; }
+      .bsx-local-plan { margin-top:8px; padding:9px 11px; border-radius:8px; border:1px solid var(--dsw-alias-border-l2); border-left:3px solid var(--dsw-alias-brand-primary); background: var(--dsw-alias-bg-layer-1); }
+      .bsx-local-analysis { font-size:12.5px; color: var(--dsw-alias-label-primary); white-space:pre-wrap; word-break:break-word; margin-top:2px; }
+      .bsx-local-change { display:grid; grid-template-columns:104px 1fr; gap:10px; align-items:baseline; padding:5px 0; border-bottom:1px dashed var(--dsw-alias-border-l1); }
+      .bsx-local-change:last-child { border-bottom:none; }
+      .bsx-local-change-label { font-size:11px; color: var(--dsw-alias-label-secondary); }
+      .bsx-local-change-text { font-size:12px; color: var(--dsw-alias-label-primary); word-break:break-word; }
+      .bsx-local-rejected { font-size:11.5px; color: var(--dsw-alias-state-error-primary); padding:3px 0; }
       .bsx-patch { margin:8px 0 0; padding:9px 11px; border-radius:8px; background: var(--dsw-alias-bg-layer-1); border:1px solid var(--dsw-alias-border-l1); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:11.5px; white-space:pre-wrap; word-break:break-word; max-height:260px; overflow:auto; }
       .bsx-form { display:flex; flex-direction:column; gap:8px; margin-top:8px; }
       .bsx-form-row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
@@ -853,6 +909,11 @@ window.__ModuleLoader__.load({
       const [proposalArmed, setProposalArmed] = React.useState('')
       // Once the candidate area has been widened to "all" on its own, never do it again.
       const filterAutoTuned = React.useRef(false)
+      // The librarian's own rule overlay: what is in force now, and the change
+      // plans the model proposed for the accepted proposals.
+      const [localRules, setLocalRules] = React.useState(null)
+      const [plans, setPlans] = React.useState({})
+      const [planBusy, setPlanBusy] = React.useState('')
       const [now, setNow] = React.useState(() => Date.now())
       const [, setLocaleRevision] = React.useState(0)
       const fileRef = React.useRef(null)
@@ -1220,12 +1281,95 @@ window.__ModuleLoader__.load({
         })
       }
 
+      /** Re-read the local rule overlay: what is in force, and where it lives. */
+      const refreshLocalRules = React.useCallback(async () => {
+        const value = await call('localRules', {})
+        setLocalRules(value ?? null)
+      }, [])
+
+      /**
+       * Ask the model for a change plan. It only proposes: the diff is shown
+       * first, and nothing is written until a librarian confirms it.
+       */
+      const analyzeProposal = (id) => guard(`plan:${id}`, async () => {
+        setPlanBusy(id)
+        try {
+          const value = await call('analyzeProposal', { sessionId, proposalIds: [id] })
+          setPlans((previous) => ({
+            ...previous,
+            [id]: {
+              analysis: typeof value?.analysis === 'string' ? value.analysis : '',
+              operations: Array.isArray(value?.operations) ? value.operations : [],
+              rejected: Array.isArray(value?.rejected) ? value.rejected : [],
+              diff: Array.isArray(value?.diff?.applied) ? value.diff.applied : [],
+            },
+          }))
+        } finally {
+          setPlanBusy('')
+        }
+      })
+
+      /** Write a confirmed plan into the local overlay. */
+      const applyPlan = (id) => guard(`plan:${id}`, async () => {
+        const plan = plans[id]
+        if (plan === undefined || plan.operations.length === 0) return
+        const value = await call('applyProposalPlan', {
+          sessionId,
+          proposalId: id,
+          operations: plan.operations,
+          author: '',
+        })
+        setLocalRules(value?.local ?? null)
+        setPlans((previous) => {
+          const next = { ...previous }
+          delete next[id]
+          return next
+        })
+        setNotice(t('localRulesApplied'))
+      })
+
+      /** Throw the proposed plan away without writing anything. */
+      const discardPlan = (id) => setPlans((previous) => {
+        const next = { ...previous }
+        delete next[id]
+        return next
+      })
+
+      /** Undo the last local change: the previous overlay is kept as a backup. */
+      const rollbackRules = () => guard('local-rules', async () => {
+        const value = await call('rollbackLocalRules', {})
+        setLocalRules(value?.local ?? null)
+        setNotice(t('localRulesRolledBack'))
+      })
+
+      /** Rebuild the overlay on the baseline that ships with the plugin. */
+      const rebuildRules = () => guard('local-rules', async () => {
+        const value = await call('rebuildLocalRules', {})
+        setLocalRules(value?.local ?? null)
+        setNotice(t('localRulesRebuilt'))
+      })
+
+      /** Copy the path of the local rule file, so it can be found later. */
+      const copyLocalRules = () => {
+        const path = localRules?.path ?? ''
+        if (path === '') return
+        if (navigator?.clipboard?.writeText === undefined) {
+          setNotice(path)
+          return
+        }
+        navigator.clipboard.writeText(path).then(
+          () => setNotice(t('localRulesCopied')),
+          () => setNotice(path),
+        )
+      }
+
       /** Load the proposals the first time the rules tab is opened. */
       React.useEffect(() => {
         if (tab !== 'rules') return undefined
         void refreshProposals().catch((failure) => setError(failure?.message ?? String(failure)))
+        void refreshLocalRules().catch((failure) => setError(failure?.message ?? String(failure)))
         return undefined
-      }, [tab, refreshProposals])
+      }, [tab, refreshProposals, refreshLocalRules])
 
       /** Re-read the saved-list index; every import and judged batch adds one. */
       const refreshHistory = React.useCallback(async () => {
@@ -1935,6 +2079,8 @@ window.__ModuleLoader__.load({
           ))),
       )
 
+      const localSummary = localRules ?? rules?.local ?? null
+
       const rulesPanel = rules === null
         ? h('div', { className: 'bsx-hint' }, '…')
         : h('div', { key: 'rules', style: { display: 'flex', flexDirection: 'column', gap: 14 } },
@@ -1969,6 +2115,46 @@ window.__ModuleLoader__.load({
                 )),
               )
               : null,
+          ),
+          h('section', { className: 'bsx-card' },
+            h('div', { className: 'bsx-card-title' }, t('localRulesTitle')),
+            localSummary !== null && localSummary.source === 'local'
+              ? h('div', {},
+                h('div', { className: 'bsx-ruleset' },
+                  h('span', { className: 'bsx-ruleset-version' }, t('localRulesVersion', { version: localSummary.version })),
+                  h('span', { className: 'bsx-ruleset-item' }, t('localRulesChanges', { count: localSummary.changesCount })),
+                  h('span', { className: 'bsx-ruleset-item' }, t('localRulesBase', { version: localSummary.baseVersion })),
+                ),
+                h('div', { className: 'bsx-local-path' }, localSummary.path ?? ''),
+                localSummary.baseVersionCurrent === false
+                  ? h('div', { className: 'bsx-local-warn' }, t('localRulesBaseOutdated', { version: localSummary.baseVersionNumber }))
+                  : h('div', { className: 'bsx-ruleset-item', style: { marginTop: '2px' } }, t('localRulesBaseCurrent')),
+                h('div', { className: 'bsx-local-actions' },
+                  h('button', {
+                    type: 'button',
+                    className: 'bsx-btn small',
+                    disabled: localSummary.hasBackup !== true || busy !== '',
+                    onClick: rollbackRules,
+                  }, t('localRulesRollback')),
+                  h('button', {
+                    type: 'button',
+                    className: 'bsx-btn small',
+                    disabled: busy !== '',
+                    onClick: rebuildRules,
+                  }, t('localRulesRebuild')),
+                  h('button', {
+                    type: 'button',
+                    className: 'bsx-btn small',
+                    disabled: busy !== '',
+                    onClick: copyLocalRules,
+                  }, t('localRulesCopyPath')),
+                ),
+              )
+              : h('div', {},
+                h('div', { className: 'bsx-hint' }, t('localRulesNone')),
+                h('div', { className: 'bsx-local-path' }, localSummary?.path ?? ''),
+                h('div', { className: 'bsx-hint', style: { marginTop: '2px' } }, t('localRulesHint')),
+              ),
           ),
           h('section', { className: 'bsx-card' },
             h('div', { className: 'bsx-card-title' }, t('proposalsTitle')),
@@ -2040,6 +2226,16 @@ window.__ModuleLoader__.load({
                     h('button', { className: 'bsx-btn small', type: 'button', onClick: () => decideProposal(proposal.id, 'rejected') }, t('proposalReject')),
                   )
                   : null,
+                proposal.status === 'accepted'
+                  ? h('div', { className: 'bsx-proposal-actions' },
+                    h('button', {
+                      type: 'button',
+                      className: 'bsx-btn small primary',
+                      disabled: planBusy === proposal.id,
+                      onClick: () => analyzeProposal(proposal.id),
+                    }, planBusy === proposal.id ? t('localPlanBusy') : t('localPlanAsk')),
+                  )
+                  : null,
                 h('div', { className: 'bsx-proposal-actions' },
                   h('button', {
                     type: 'button',
@@ -2047,6 +2243,40 @@ window.__ModuleLoader__.load({
                     onClick: () => withdrawProposal(proposal.id),
                   }, proposalArmed === proposal.id ? t('proposalWithdrawConfirm') : t('proposalWithdraw')),
                 ),
+                plans[proposal.id] === undefined
+                  ? null
+                  : h('div', { className: 'bsx-local-plan' },
+                    h('div', { className: 'bsx-card-title' }, t('localPlanAnalysis')),
+                    h('div', { className: 'bsx-local-analysis' }, plans[proposal.id].analysis),
+                    plans[proposal.id].diff.length > 0
+                      ? h('div', {},
+                        h('div', { className: 'bsx-card-title', style: { marginTop: 8 } }, t('localPlanChanges')),
+                        ...plans[proposal.id].diff.map((change, index) => h('div', { className: 'bsx-local-change', key: index },
+                          h('span', { className: 'bsx-local-change-label' }, change.label),
+                          h('span', { className: 'bsx-local-change-text' }, `${change.before} → ${change.after}`),
+                        )),
+                      )
+                      : h('div', { className: 'bsx-hint', style: { marginTop: 6 } }, t('localPlanNone')),
+                    plans[proposal.id].rejected.length > 0
+                      ? h('div', {},
+                        h('div', { className: 'bsx-card-title', style: { marginTop: 8 } }, t('localPlanRejected')),
+                        ...plans[proposal.id].rejected.map((entry, index) => h('div', { className: 'bsx-local-rejected', key: index }, entry.reason)),
+                      )
+                      : null,
+                    h('div', { className: 'bsx-local-actions', style: { marginTop: 8 } },
+                      h('button', {
+                        type: 'button',
+                        className: 'bsx-btn small primary',
+                        disabled: busy !== '' || plans[proposal.id].operations.length === 0,
+                        onClick: () => applyPlan(proposal.id),
+                      }, t('localPlanApply')),
+                      h('button', {
+                        type: 'button',
+                        className: 'bsx-btn small',
+                        onClick: () => discardPlan(proposal.id),
+                      }, t('localPlanDiscard')),
+                    ),
+                  ),
               )})),
             proposalPatch === '' ? null : h('div', {},
               h('div', { className: 'bsx-card-title', style: { marginTop: 12 } }, t('proposalPatch')),
