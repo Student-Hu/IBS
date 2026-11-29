@@ -264,8 +264,6 @@ function summaryOf(state, ctx) {
     // Which rule set decided this list: the version travels with the verdicts
     // so a later run can be compared against the rules that produced it.
     rules: ruleSetSummary(ruleSet),
-    // What the human's own overrides say about those rules.
-    feedback: feedbackOf(state.items),
   }
 }
 
@@ -294,12 +292,6 @@ function bookOf(item) {
     // The librarian's own remark on this book: free text, independent of the
     // verdict, written by hand and kept with the record.
     note: item.note ?? '',
-    // How this book got where it is: every status change is kept, so a manual
-    // override no longer hides the verdict the model gave.
-    statusHistory: Array.isArray(item.statusHistory) ? item.statusHistory : [],
-    // The automatic verdict, kept when a human overrides it.
-    autoStatus: item.autoStatus ?? null,
-    autoReason: item.autoReason ?? '',
   }
 }
 
@@ -333,66 +325,6 @@ function setBookStatus(book, status, source, reason, options = {}) {
     source,
     reason,
   })
-}
-
-/**
- * What the human's own verdicts say about the rules.
- *
- * The plugin records every override, so the two questions that decide whether
- * a rule set works can be answered: how often the human turns down a book the
- * model passed, and which rule produced the rejections the human reverses.
- * @param {object[]} items - the books of a list.
- * @returns {object} counters and top lists.
- */
-function feedbackOf(items) {
-  const ruleHits = new Map()
-  const classHits = new Map()
-  const publishers = new Map()
-  const classes = new Map()
-  let aiPassed = 0
-  let manualRejected = 0
-  let manualPassed = 0
-  let reviewed = 0
-  for (const item of items) {
-    if (item.autoStatus === 'passed') aiPassed++
-    const manual = item.source === 'manual'
-    if (manual) reviewed++
-    if (manual && item.status === 'rejected' && item.autoStatus === 'passed') manualRejected++
-    if (manual && item.status === 'passed' && item.autoStatus === 'rejected') manualPassed++
-    if (item.status !== 'rejected') continue
-    // Which rule produced this rejection: the hard rules carry their own
-    // wording, the model's rejections cite the rule they applied.
-    let key = ''
-    if (item.source === 'rule') key = item.reason ?? ''
-    else {
-      const cited = /规则第\s*(\d+)\s*条/.exec(item.reason ?? '')
-      key = cited === null ? '模型判断（未标注规则）' : `内容规则第 ${cited[1]} 条`
-    }
-    if (key !== '') ruleHits.set(key, (ruleHits.get(key) ?? 0) + 1)
-    const cls = String(item.cls ?? '').trim().toUpperCase()
-    if (cls !== '') classHits.set(cls, (classHits.get(cls) ?? 0) + 1)
-    if (manual) {
-      const publisher = String(item.publisher ?? '').trim()
-      if (publisher !== '') publishers.set(publisher, (publishers.get(publisher) ?? 0) + 1)
-      if (cls !== '') classes.set(cls, (classes.get(cls) ?? 0) + 1)
-    }
-  }
-  const top = (map, limit) => [...map.entries()]
-    .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))
-    .slice(0, limit)
-    .map(([name, count]) => ({ name, count }))
-  return {
-    aiPassed,
-    reviewed,
-    manualRejected,
-    manualPassed,
-    // Share of the model's pass list the human turned down — the precision of
-    // the "passed" verdict, measured on the books the human actually saw.
-    manualRejectionRate: aiPassed === 0 ? 0 : Math.round((manualRejected / aiPassed) * 1000) / 1000,
-    ruleHits: top(ruleHits, 12),
-    classHits: top(classHits, 12),
-    manualProfile: { publishers: top(publishers, 8), classes: top(classes, 8) },
-  }
 }
 
 /**
@@ -620,9 +552,6 @@ export function apply(ctx) {
         // compared against the rules that produced them.
         rulesVersion: ruleSetOf(ctx).version ?? 0,
         rulesSource: ruleSetOf(ctx).source ?? 'seed',
-        // The counters the panel shows: how often the human overrode the model,
-        // and which rule produced the rejections.
-        feedback: feedbackOf(state.items),
       }
       await mkdir(HISTORY_DIR, { recursive: true })
       await writeFile(historyFile(state.historyId), JSON.stringify(record), 'utf8')

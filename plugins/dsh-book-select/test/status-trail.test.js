@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
-import { mkdtemp } from 'node:fs/promises'
+import { mkdtemp, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 
 // Point the history folder at a scratch directory before the plugin module
 // captures it at import time.
-process.env.DSH_HOME = await mkdtemp(join(tmpdir(), 'bs-feedback-'))
+process.env.DSH_HOME = await mkdtemp(join(tmpdir(), 'bs-trail-'))
 
 const { apply } = await import('../index.js')
 
@@ -73,6 +73,30 @@ async function runToCompletion(tool, args) {
   return summary
 }
 
+/**
+ * Read the stored list of the current run from the history folder.
+ *
+ * The archive is written in the background, so the file may not be on disk yet
+ * (or may still hold the previous state); poll until it matches.
+ * @param {object} tool - the registered tool.
+ * @param {string} historyId - the id of the current list.
+ * @param {(record: object) => boolean} [ready] - what to wait for.
+ * @returns {Promise<object>} the archive record.
+ */
+async function readArchive(tool, historyId, ready = () => true) {
+  const file = join(process.env.DSH_HOME, 'book-select', 'history', `${historyId}.json`)
+  for (let i = 0; i < 100; i++) {
+    try {
+      const record = JSON.parse(await readFile(file, 'utf8'))
+      if (ready(record)) return record
+    } catch {
+      // not written yet
+    }
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+  throw new Error(`archive ${historyId} never became ready`)
+}
+
 test('the rule set version travels with the summary', async () => {
   const { tools } = makeCtx(mixedModel())
   const tool = tools[0]
@@ -87,12 +111,13 @@ test('every book keeps the trail of how it got its verdict', async () => {
   const { tools } = makeCtx(mixedModel())
   const tool = tools[0]
   const summary = await tool.execute({ action: 'sample' }, {})
-  const rejected = summary.items.find((item) => item.source === 'rule')
+  const record = await readArchive(tool, summary.historyId, (stored) => stored.items.length > 0)
+  const rejected = record.items.find((item) => item.source === 'rule')
   assert.ok(rejected, 'expected a book the hard rules rejected')
   assert.equal(rejected.statusHistory.length, 1)
   assert.equal(rejected.statusHistory[0].to, 'rejected')
   assert.equal(rejected.statusHistory[0].source, 'rule')
-  const pending = summary.items.find((item) => item.status === 'pending')
+  const pending = record.items.find((item) => item.status === 'pending')
   assert.equal(pending.statusHistory.length, 1)
   assert.equal(pending.statusHistory[0].to, 'pending')
 })
@@ -100,13 +125,14 @@ test('every book keeps the trail of how it got its verdict', async () => {
 test('a manual override keeps the model verdict and appends to the trail', async () => {
   const { tools } = makeCtx(mixedModel())
   const tool = tools[0]
-  await tool.execute({ action: 'sample' }, {})
+  const sampled = await tool.execute({ action: 'sample' }, {})
   const summary = await runToCompletion(tool, { batch_size: 5 })
   const passed = summary.items.find((item) => item.source === 'ai' && item.status === 'passed')
   assert.ok(passed, 'expected a book the model passed')
   await tool.execute({ action: 'set_status', book_id: passed.id, status: 'rejected' }, {})
-  const after = await tool.execute({ action: 'results' }, {})
-  const book = after.items.find((item) => item.id === passed.id)
+  const record = await readArchive(tool, sampled.historyId, (stored) =>
+    stored.items.some((item) => item.id === passed.id && item.source === 'manual'))
+  const book = record.items.find((item) => item.id === passed.id)
   assert.equal(book.status, 'rejected')
   assert.equal(book.source, 'manual')
   // The model's own verdict is still there.
@@ -122,46 +148,13 @@ test('a manual override keeps the model verdict and appends to the trail', async
   assert.equal(book.statusHistory[2].source, 'manual')
 })
 
-test('the feedback counters report the manual rejections of the pass list', async () => {
+test('the history archive keeps the rule set version', async () => {
   const { tools } = makeCtx(mixedModel())
   const tool = tools[0]
-  await tool.execute({ action: 'sample' }, {})
-  const summary = await runToCompletion(tool, { batch_size: 5 })
-  const passed = summary.items.filter((item) => item.source === 'ai' && item.status === 'passed')
-  assert.ok(passed.length > 0)
-  await tool.execute({ action: 'set_status', book_id: passed[0].id, status: 'rejected' }, {})
-  const after = await tool.execute({ action: 'status' }, {})
-  assert.equal(after.feedback.aiPassed, passed.length)
-  assert.equal(after.feedback.manualRejected, 1)
-  assert.equal(after.feedback.reviewed, 1)
-  assert.ok(after.feedback.manualRejectionRate > 0)
-  assert.ok(after.feedback.manualRejectionRate <= 1)
-})
-
-test('the feedback counters group rejections by the rule they cite', async () => {
-  const { tools } = makeCtx(mixedModel())
-  const tool = tools[0]
-  await tool.execute({ action: 'sample' }, {})
-  const summary = await runToCompletion(tool, { batch_size: 5 })
-  const cited = summary.feedback.ruleHits.find((entry) => entry.name === '内容规则第 24 条')
-  assert.ok(cited, 'expected the cited content rule in the hit list')
-  assert.ok(cited.count > 0)
-  const hardRule = summary.feedback.ruleHits.find((entry) => entry.name.includes('图书页码') || entry.name.includes('规则二'))
-  assert.ok(hardRule, 'expected the hard rule rejections in the hit list')
-})
-
-test('the history archive keeps the rule set version and the feedback counters', async () => {
-  const { tools } = makeCtx(mixedModel())
-  const tool = tools[0]
-  await tool.execute({ action: 'sample' }, {})
+  const summary = await tool.execute({ action: 'sample' }, {})
   await runToCompletion(tool, { batch_size: 5 })
-  const listed = await tool.execute({ action: 'history' }, {})
-  const entry = listed.entries[0]
-  assert.ok(entry, 'expected one stored list')
-  const { readFile } = await import('node:fs/promises')
-  const record = JSON.parse(await readFile(join(process.env.DSH_HOME, 'book-select', 'history', `${entry.id}.json`), 'utf8'))
+  const record = await readArchive(tool, summary.historyId, (stored) => stored.job?.running === false)
   assert.equal(record.rulesVersion, 1)
   assert.equal(record.rulesSource, 'file')
-  assert.ok(record.feedback)
   assert.ok(Array.isArray(record.items[0].statusHistory))
 })

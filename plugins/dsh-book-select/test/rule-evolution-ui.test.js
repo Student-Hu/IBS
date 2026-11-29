@@ -12,12 +12,11 @@ test('the rules panel shows which rule set is in force', () => {
   assert.ok(/t\('ruleSetParams'/.test(source))
 })
 
-test('the rules panel shows the human feedback', () => {
-  assert.ok(/t\('feedbackTitle'\)/.test(source))
-  assert.ok(/feedback\.manualRejectionRate/.test(source))
-  assert.ok(/t\('feedbackRuleHits'\)/.test(source))
-  assert.ok(/feedback\.ruleHits/.test(source))
-  assert.ok(/const feedback = summary\?\.feedback \?\? null/.test(source))
+test('the rules panel no longer carries the human feedback card', () => {
+  assert.ok(!/t\('feedbackTitle'\)/.test(source))
+  assert.ok(!/feedback\.manualRejectionRate/.test(source))
+  assert.ok(!/t\('feedbackRuleHits'\)/.test(source))
+  assert.ok(!/summary\?\.feedback/.test(source))
 })
 
 test('the rules panel lists the filed proposals and can review them', () => {

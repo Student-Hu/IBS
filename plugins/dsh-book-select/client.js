@@ -164,15 +164,6 @@ window.__ModuleLoader__.load({
       ruleSetChangeFix: '修正',
       ruleSetChangeAdd: '新增',
       ruleSetChangeRemove: '删除',
-      feedbackTitle: '人工反馈',
-      feedbackHint: '记录的是你把模型的判定改掉的地方。模型说通过、你把它否掉的占比，就是「通过」这一档的准确率。',
-      feedbackAiPassed: '模型判通过',
-      feedbackReviewed: '人工复核',
-      feedbackRejected: '其中否决',
-      feedbackRate: '否决率 {rate}',
-      feedbackRuleHits: '被排除最多的规则',
-      feedbackProfile: '人工否决书的出版社 / 分类号',
-      feedbackEmpty: '还没有人工改判。改判之后，这里会给出模型「通过」档的准确率与最常被毙掉的规则。',
       proposalsTitle: '规则提案候选区',
       proposalsHint: '提案只作候选：规则集是仓库里的文件，要改由人改文件、提 commit。采纳后这里给出一段可照抄的补丁。',
       proposalsEmpty: '还没有提案。在书目页筛选出相关书目，点「记为规则问题」就能提一条。',
@@ -370,15 +361,6 @@ window.__ModuleLoader__.load({
       ruleSetChangeFix: 'fix',
       ruleSetChangeAdd: 'add',
       ruleSetChangeRemove: 'remove',
-      feedbackTitle: 'Human feedback',
-      feedbackHint: 'What you changed the model\'s verdicts on. The share the model passed and you turned down is the precision of the “passed” verdict.',
-      feedbackAiPassed: 'Passed by the model',
-      feedbackReviewed: 'Reviewed by hand',
-      feedbackRejected: 'Turned down',
-      feedbackRate: 'rejection rate {rate}',
-      feedbackRuleHits: 'Rules that reject the most',
-      feedbackProfile: 'Publishers / classes of the books you turned down',
-      feedbackEmpty: 'No manual overrides yet. Once you override a verdict, the precision of the “passed” verdict and the most-rejected rules show up here.',
       proposalsTitle: 'Rule proposals',
       proposalsHint: 'Proposals are candidates only: the rule set is a file in the repository, so a human edits the file and commits it. Accepting a proposal shows a patch to copy.',
       proposalsEmpty: 'No proposals yet. Filter the books in the data tab and press “File as rule issue”.',
@@ -547,14 +529,6 @@ window.__ModuleLoader__.load({
       .bsx-change-op { font-size:10.5px; padding:1px 6px; border-radius:6px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); height:fit-content; white-space:nowrap; }
       .bsx-change-note { color: var(--dsw-alias-label-secondary); font-size:12px; }
       .bsx-change-before { color: var(--bsx-faint); font-size:11.5px; margin-top:2px; }
-      .bsx-feedback-grid { display:flex; flex-wrap:wrap; gap:8px 18px; margin:8px 0 4px; }
-      .bsx-feedback-cell { display:flex; flex-direction:column; gap:1px; }
-      .bsx-feedback-n { font-size:17px; font-weight:600; font-variant-numeric:tabular-nums; }
-      .bsx-feedback-l { color: var(--bsx-faint); font-size:11px; }
-      .bsx-hit-row { display:flex; justify-content:space-between; gap:12px; padding:5px 0; border-bottom:1px dashed var(--dsw-alias-border-l1); font-size:12px; }
-      .bsx-hit-row:last-child { border-bottom:none; }
-      .bsx-hit-name { color: var(--dsw-alias-label-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-      .bsx-hit-n { color: var(--bsx-faint); font-variant-numeric:tabular-nums; white-space:nowrap; }
       .bsx-proposal { padding:9px 0; border-bottom:1px dashed var(--dsw-alias-border-l1); }
       .bsx-proposal:last-child { border-bottom:none; }
       .bsx-proposal-head { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
@@ -1006,7 +980,6 @@ window.__ModuleLoader__.load({
 
       const counts = summary?.counts ?? { total: 0, pending: 0, passed: 0, rejected: 0, review: 0, failed: 0 }
       const hits = summary?.hits
-      const feedback = summary?.feedback ?? null
 
       const visible = React.useMemo(() => {
         const needle = query.trim().toLowerCase()
@@ -1980,47 +1953,6 @@ window.__ModuleLoader__.load({
                 )),
               )
               : null,
-          ),
-          h('section', { className: 'bsx-card' },
-            h('div', { className: 'bsx-card-title' }, t('feedbackTitle')),
-            h('div', { className: 'bsx-hint', style: { margin: '4px 0 8px' } }, t('feedbackHint')),
-            (feedback?.reviewed ?? 0) === 0
-              ? h('div', { className: 'bsx-hint' }, t('feedbackEmpty'))
-              : h('div', {},
-                h('div', { className: 'bsx-feedback-grid' },
-                  h('div', { className: 'bsx-feedback-cell' },
-                    h('span', { className: 'bsx-feedback-n' }, String(feedback.aiPassed ?? 0)),
-                    h('span', { className: 'bsx-feedback-l' }, t('feedbackAiPassed')),
-                  ),
-                  h('div', { className: 'bsx-feedback-cell' },
-                    h('span', { className: 'bsx-feedback-n' }, String(feedback.reviewed ?? 0)),
-                    h('span', { className: 'bsx-feedback-l' }, t('feedbackReviewed')),
-                  ),
-                  h('div', { className: 'bsx-feedback-cell' },
-                    h('span', { className: 'bsx-feedback-n' }, String(feedback.manualRejected ?? 0)),
-                    h('span', { className: 'bsx-feedback-l' }, t('feedbackRejected')),
-                  ),
-                  h('div', { className: 'bsx-feedback-cell' },
-                    h('span', { className: 'bsx-feedback-n' }, `${Math.round((feedback.manualRejectionRate ?? 0) * 100)}%`),
-                    h('span', { className: 'bsx-feedback-l' }, t('feedbackRate', { rate: `${Math.round((feedback.manualRejectionRate ?? 0) * 100)}%` })),
-                  ),
-                ),
-                (feedback.ruleHits ?? []).length > 0
-                  ? h('div', { style: { marginTop: 10 } },
-                    h('div', { className: 'bsx-card-title' }, t('feedbackRuleHits')),
-                    ...feedback.ruleHits.map((hit) => h('div', { className: 'bsx-hit-row', key: hit.name },
-                      h('span', { className: 'bsx-hit-name' }, hit.name),
-                      h('span', { className: 'bsx-hit-n' }, String(hit.count)),
-                    )),
-                  )
-                  : null,
-                (feedback.manualProfile?.publishers ?? []).length > 0
-                  ? h('div', { style: { marginTop: 10 } },
-                    h('div', { className: 'bsx-card-title' }, t('feedbackProfile')),
-                    h('div', { style: { marginTop: 6 } }, feedback.manualProfile.publishers.map((hit) => h('span', { className: 'bsx-kw', key: hit.name }, `${hit.name} · ${hit.count}`))),
-                  )
-                  : null,
-              ),
           ),
           h('section', { className: 'bsx-card' },
             h('div', { className: 'bsx-card-title' }, t('proposalsTitle')),

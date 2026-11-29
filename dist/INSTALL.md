@@ -4,6 +4,10 @@
 
 版本说明：
 
+- **0.1.16**：去掉「人工反馈」统计区——
+  - 「规则说明」页不再有「人工反馈」那张卡（模型判通过多少本、否决率、被排除最多的规则、出版社/分类号画像）——规则怎么改只走**规则提案候选区**一条路。
+  - 每本书的**改判留痕还在**（状态轨迹、模型原来的判定与理由），写进历史存档，事后仍可查证「这书当初是谁判的、后来谁改的」。
+  - 浏览器收到的书目数据也瘦了一圈（不再每轮都带留痕字段）；判定逻辑、规则集、导出格式都没变。
 - **0.1.15**：规则提案不再重复堆卡片——
   - **同一条想法只会有一条提案**：再提一次**类型和正文都一样**的提案，插件会**更新原来那条待审阅的提案**（换掉证据、补上时间），而不是新开一条。
   - **可以撤回**：每条提案上有「撤回」按钮（要再点一次确认），撤回后从候选区与 `proposals.json` 里真的删掉。
@@ -44,16 +48,16 @@
 
 | 文件 | 用途 |
 | --- | --- |
-| `dsh-book-select-0.1.15.tgz` | npm 风格 tarball，**推荐**：装进去的是独立副本 |
-| `dsh-book-select-0.1.15-source.zip` | 源码，解压成目录后安装（装进去是链接依赖，改源码即时生效） |
+| `dsh-book-select-0.1.16.tgz` | npm 风格 tarball，**推荐**：装进去的是独立副本 |
+| `dsh-book-select-0.1.16-source.zip` | 源码，解压成目录后安装（装进去是链接依赖，改源码即时生效） |
 
 两个包的内容完全相同（`index.js` / `client.js` / `lib/*`（含 `lib/xlsx.js`、`lib/ruleset.js`）/ `rules/rule-set.json`（规则集）/ `cordis.patch.yml` / `locale/*` / `icon.svg` / `LICENSE` / `README.md` / `package.json`，共 16 个文件）。插件本体零第三方运行时依赖。
 
 校验（SHA-256）：
 
 ```
-37bfe1b3e3bf4071de5f36226371b77a71d89c02893a2abeeb8a1b2f9a207ea8  dsh-book-select-0.1.15.tgz
-3b28cea0e08aae5790bc6465086c1932da53d54a1ee752b5112cceb09681b42d  dsh-book-select-0.1.15-source.zip
+c67381f595b5738e53a158b78cef26de18d8cb61cd3f766139e84fca37b663af  dsh-book-select-0.1.16.tgz
+30043059deb5f38c2ee8af408e7d369b76b1abcd74170c7029b991d969f63a43  dsh-book-select-0.1.16-source.zip
 ```
 
 Windows 下可核对：`Get-FileHash <文件> -Algorithm SHA256`。
@@ -67,7 +71,7 @@ Windows 下可核对：`Get-FileHash <文件> -Algorithm SHA256`。
 ## 安装 tarball
 
 ```bash
-dsh plugin --profile <你的 profile> add <绝对路径>/dsh-book-select-0.1.15.tgz
+dsh plugin --profile <你的 profile> add <绝对路径>/dsh-book-select-0.1.16.tgz
 ```
 
 或在 GUI「插件」面板里把 tarball 的**绝对路径**填进安装框（路径必须是绝对路径，相对路径会被拒绝）。
@@ -75,12 +79,12 @@ dsh plugin --profile <你的 profile> add <绝对路径>/dsh-book-select-0.1.15.
 DSH 会执行 `pnpm add file:<绝对路径>`，并自动把本包追加进 profile 的 `dsh.profile.bundles`、加载它的 `cordis.patch.yml`——**不需要手改 profile 的 patch 文件**。若 DSH 版本低于 `engines.dsh` 声明的版本而被拒绝，可用：
 
 ```bash
-dsh plugin --profile <你的 profile> allow-version dsh-book-select@0.1.15 --dsh-version <你的 DSH 版本> --accept-risk
+dsh plugin --profile <你的 profile> allow-version dsh-book-select@0.1.16 --dsh-version <你的 DSH 版本> --accept-risk
 ```
 
 ## 安装源码目录
 
-解压 `dsh-book-select-0.1.15-source.zip` 得到 `dsh-book-select/` 目录，然后：
+解压 `dsh-book-select-0.1.16-source.zip` 得到 `dsh-book-select/` 目录，然后：
 
 ```bash
 dsh plugin --profile <你的 profile> add <绝对路径>/dsh-book-select
@@ -103,7 +107,7 @@ dsh plugin --profile <你的 profile> add github:<账号>/<仓库>
 7. 导出按当前视图来：顶部状态标签选「全部」就导出全部、选「通过」就导出通过的、选「失败」就导出失败的；搜索框命中的也一起导出。按钮旁写着这次导出的是什么，例如「导出 通过 5 本（搜索「教材」命中）」。
 8. 要 Excel 就点「导出 Excel」：拿到的是真 `.xlsx`（表头加粗冻结、首行筛选器、数字是数值），可直接在 Excel 里排序筛选，也能再导入插件；内容与「导出 CSV」一致。
 9. 要批量处理：工具条上的「批量改判」作用于当前筛选出来的那批书（状态标签 + 搜索框决定），选个目标状态一次改完；表头的书名 / 出版社 / 分类号 / 出版年 / 价格 / 页码 / 状态可点排序，再点一次换方向；「判定依据」在表格里只占两行，展开那一行看全文。
-10. 要沉淀规则：「规则说明」页能看到当前规则集版本、每条规则的命中数、人工反馈（否决率、被排除最多的规则）。看着不对劲的书先筛出来，在书目表最左边的「证据」列**勾上**（表头可「本页全选」），点工具条「记为规则问题」提交一条带证据的提案——插件不会直接改线上规则，审阅采纳后给你一段 markdown 补丁，手动提交进仓库即可。同一条想法再提一次只会更新原来那条待审阅的提案；候选区顶部可按状态筛选，每条提案上有「撤回」可以删掉。
+10. 要沉淀规则：「规则说明」页能看到当前规则集版本、每条规则的命中数。看着不对劲的书先筛出来，在书目表最左边的「证据」列**勾上**（表头可「本页全选」），点工具条「记为规则问题」提交一条带证据的提案——插件不会直接改线上规则，审阅采纳后给你一段 markdown 补丁，手动提交进仓库即可。同一条想法再提一次只会更新原来那条待审阅的提案；候选区顶部可按状态筛选，每条提案上有「撤回」可以删掉。
 
 ## 卸载 / 换装
 
