@@ -10,7 +10,7 @@
  * A broken or unreadable local file is never fatal — the plugin falls back to
  * the baseline rules and says so in the log.
  */
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { loadRuleSet, parseRuleSet } from './ruleset.js'
@@ -44,7 +44,26 @@ export function backupRulesPath() {
 
 /** The active rule set and the baseline, cached until something invalidates them. */
 let cachedActive = null
+let cachedActiveStamp = null
 let cachedBase = null
+
+/**
+ * A cheap fingerprint of the local rule file on disk.
+ *
+ * The cache has to notice edits made outside this process — the librarian
+ * editing `local-rules.json` by hand, or another process writing it — because
+ * reloading the plugin does not reset a module-level variable. Comparing the
+ * file's modification time and size is enough.
+ * @returns {string} a stamp that changes whenever the file changes.
+ */
+function localFileStamp() {
+  try {
+    const stat = statSync(localRulesPath())
+    return `${stat.mtimeMs}:${stat.size}`
+  } catch {
+    return 'missing'
+  }
+}
 
 /**
  * Drop the cached rule sets, so the next read sees what is on disk.
@@ -52,6 +71,7 @@ let cachedBase = null
  */
 export function invalidateRuleSet() {
   cachedActive = null
+  cachedActiveStamp = null
   cachedBase = null
 }
 
@@ -129,8 +149,10 @@ export function hasLocalBackup() {
  * @returns {object} the active rule set.
  */
 export function activeRuleSet(logger) {
-  if (cachedActive === null) {
+  const stamp = localFileStamp()
+  if (cachedActive === null || stamp !== cachedActiveStamp) {
     cachedActive = readLocalRules(logger) ?? loadRuleSet(logger)
+    cachedActiveStamp = stamp
   }
   return cachedActive
 }

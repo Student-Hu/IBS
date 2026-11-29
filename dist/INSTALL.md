@@ -4,6 +4,10 @@
 
 版本说明：
 
+- **0.1.20**：本地规则集改成**按文件修改时间自动重读**——
+  - 之前插件把生效规则集缓存在进程内存里，只在插件自己写盘时才会失效：你在外面手改 `local-rules.json`、或别的进程改了它，插件要等重启条目才看得到。
+  - 现在每次取规则集都会比对文件的修改时间与大小，**文件一变就重新读**，手改 JSON 立刻生效（不用重载插件）。
+  - 判定逻辑、规则集内容、导出格式都没变；只是读文件更及时了。
 - **0.1.19**：规则集变成**两层**，提案可以让模型出方案、你确认后落盘——
   - **基线**（`rules/rule-set.json`，随包发布）保持只读；你的改动落在本机 `$DSH_HOME/book-select/local-rules.json`，**只影响这台机器**，不影响别人。
   - 提案被采纳后，候选区里出现「让模型给出修改方案」按钮：模型拿到提案正文、证据书（书名 + 判定依据 + 状态）、出版社画像和当前生效规则集，给出改法（只允许四种：新增内容排除规则 / 改页数·价格·影印词阈值 / 把出版社加进 I 类白名单 / 改写某一类分类号规则；不合规的逐条驳回并说明原因）。
@@ -64,16 +68,16 @@
 
 | 文件 | 用途 |
 | --- | --- |
-| `dsh-book-select-0.1.19.tgz` | npm 风格 tarball，**推荐**：装进去的是独立副本 |
-| `dsh-book-select-0.1.19-source.zip` | 源码，解压成目录后安装（装进去是链接依赖，改源码即时生效） |
+| `dsh-book-select-0.1.20.tgz` | npm 风格 tarball，**推荐**：装进去的是独立副本 |
+| `dsh-book-select-0.1.20-source.zip` | 源码，解压成目录后安装（装进去是链接依赖，改源码即时生效） |
 
 两个包的内容完全相同（`index.js` / `client.js` / `lib/*`（含 `lib/xlsx.js`、`lib/ruleset.js`、`lib/localrules.js`、`lib/ruleplan.js`、`lib/ruleanalysis.js`）/ `rules/rule-set.json`（规则集基线）/ `cordis.patch.yml` / `locale/*` / `icon.svg` / `LICENSE` / `README.md` / `package.json`，共 19 个文件）。插件本体零第三方运行时依赖。
 
 校验（SHA-256）：
 
 ```
-1d8ac623bc58a8ba70b0c69d5767be557b74dd00e47295af7b77e5a198005644  dsh-book-select-0.1.19.tgz
-fa6280ed6dc4a5b6acce047e3621ec7ddfae7df78d9f49b9074d95062e6ba55f  dsh-book-select-0.1.19-source.zip
+da53685cf00781bbe14462465140e68ecc1ebdb00def2b0431787e0b5e2b5a3f  dsh-book-select-0.1.20.tgz
+b877771048b45e0c298274cad3112addfa9a73a2a62ab2d176e6da71e84f5e20  dsh-book-select-0.1.20-source.zip
 ```
 
 Windows 下可核对：`Get-FileHash <文件> -Algorithm SHA256`。
@@ -87,7 +91,7 @@ Windows 下可核对：`Get-FileHash <文件> -Algorithm SHA256`。
 ## 安装 tarball
 
 ```bash
-dsh plugin --profile <你的 profile> add <绝对路径>/dsh-book-select-0.1.19.tgz
+dsh plugin --profile <你的 profile> add <绝对路径>/dsh-book-select-0.1.20.tgz
 ```
 
 或在 GUI「插件」面板里把 tarball 的**绝对路径**填进安装框（路径必须是绝对路径，相对路径会被拒绝）。
@@ -95,12 +99,12 @@ dsh plugin --profile <你的 profile> add <绝对路径>/dsh-book-select-0.1.19.
 DSH 会执行 `pnpm add file:<绝对路径>`，并自动把本包追加进 profile 的 `dsh.profile.bundles`、加载它的 `cordis.patch.yml`——**不需要手改 profile 的 patch 文件**。若 DSH 版本低于 `engines.dsh` 声明的版本而被拒绝，可用：
 
 ```bash
-dsh plugin --profile <你的 profile> allow-version dsh-book-select@0.1.19 --dsh-version <你的 DSH 版本> --accept-risk
+dsh plugin --profile <你的 profile> allow-version dsh-book-select@0.1.20 --dsh-version <你的 DSH 版本> --accept-risk
 ```
 
 ## 安装源码目录
 
-解压 `dsh-book-select-0.1.19-source.zip` 得到 `dsh-book-select/` 目录，然后：
+解压 `dsh-book-select-0.1.20-source.zip` 得到 `dsh-book-select/` 目录，然后：
 
 ```bash
 dsh plugin --profile <你的 profile> add <绝对路径>/dsh-book-select

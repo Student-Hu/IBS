@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -106,4 +106,19 @@ test('invalidating the cache reloads the file', () => {
   writeLocalRules(localRuleSet(4), logger)
   invalidateRuleSet()
   assert.equal(activeRuleSet(logger).source, 'local')
+})
+
+test('a file edited outside this process is picked up without invalidation', () => {
+  clearLocal()
+  writeLocalRules(localRuleSet(5), logger)
+  assert.equal(activeRuleSet(logger).version, 5)
+  // Write the file behind the plugin's back, the way a librarian editing the
+  // JSON by hand would, and make sure the change is visible on disk.
+  const edited = localRuleSet(6)
+  edited.contentRules.push({ n: 2, text: '区块链主题图书' })
+  writeFileSync(localRulesPath(), `${JSON.stringify(edited, null, 2)}\n`, 'utf8')
+  const future = new Date(Date.now() + 4000)
+  utimesSync(localRulesPath(), future, future)
+  assert.equal(activeRuleSet(logger).version, 6)
+  assert.equal(activeRuleSet(logger).contentRules.length, 2)
 })
