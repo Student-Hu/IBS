@@ -162,3 +162,39 @@ test('reviewing an unknown proposal reports it', async () => {
     /找不到提案/,
   )
 })
+
+test('the evidence carries the verdict of every book it points at', async () => {
+  const { tools } = makeCtx()
+  const tool = tools[0]
+  await clearProposals()
+  const summary = await tool.execute({ action: 'sample' }, {})
+  const ids = summary.items.slice(0, 3).map((item) => item.id)
+  const filed = await tool.execute({
+    action: 'propose_rule',
+    proposal_kind: 'exclude-type',
+    text: '这几本都该退掉',
+    book_ids: ids,
+  }, {})
+  const details = filed.proposal.evidence.details
+  assert.equal(details.length, 3)
+  for (const entry of details) {
+    assert.equal(typeof entry.id, 'string')
+    assert.equal(typeof entry.title, 'string')
+    assert.equal(typeof entry.status, 'string')
+    assert.equal(typeof entry.reason, 'string')
+    assert.equal(typeof entry.source, 'string')
+  }
+  assert.ok(ids.includes(details[0].id))
+})
+
+test('a proposal cannot carry an endless list of evidence', async () => {
+  const { tools } = makeCtx()
+  const tool = tools[0]
+  const summary = await tool.execute({ action: 'sample' }, {})
+  const id = summary.items[0].id
+  const many = Array.from({ length: 201 }, () => id)
+  await assert.rejects(
+    () => tool.execute({ action: 'propose_rule', proposal_kind: 'exclude-type', text: '太多了', book_ids: many }, {}),
+    /一次最多 200 本证据/,
+  )
+})

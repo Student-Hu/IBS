@@ -28,10 +28,10 @@ test('the rules panel lists the filed proposals and can review them', () => {
   assert.ok(/t\('proposalPatch'\)/.test(source))
 })
 
-test('a proposal is filed with the books the filter shows', () => {
+test('a proposal is filed with the books the librarian ticked', () => {
   assert.ok(/t\('proposalFile'\)/.test(source))
   assert.ok(/call\('proposeRule', \{/.test(source))
-  assert.ok(/bookIds,/.test(source))
+  assert.ok(/const bookIds = Object\.keys\(evidence\)/.test(source))
   assert.ok(/call\('decideProposal', \{ sessionId, id, decision, comment: '' \}\)/.test(source))
 })
 
@@ -40,4 +40,48 @@ test('the proposal form offers the four kinds', () => {
   assert.ok(/loosen/.test(source))
   assert.ok(/param/.test(source))
   assert.ok(/priority/.test(source))
+})
+
+test('the book table has an evidence column with a tick box', () => {
+  assert.ok(/className: 'bsx-evidence-cell'/.test(source))
+  assert.ok(/className: 'bsx-evidence-box'/.test(source))
+  assert.ok(/type: 'checkbox'/.test(source))
+  assert.ok(/checked: evidence\[item\.id\] === true/.test(source))
+  assert.ok(/onChange: \(\) => toggleEvidence\(item\.id\)/.test(source))
+  assert.ok(/t\('evidenceCol'\)|evidenceCol/.test(source))
+})
+
+test('the evidence column header can select or clear the page', () => {
+  assert.ok(/t\('evidencePickPage'\)/.test(source))
+  assert.ok(/t\('evidenceClear'\)/.test(source))
+  assert.ok(/onClick: \(\) => togglePageEvidence\(pageIds\)/.test(source))
+})
+
+test('filing a proposal needs evidence and clears the ticks afterwards', () => {
+  assert.ok(/t\('proposalEvidenceNone'\)/.test(source))
+  assert.ok(/t\('proposalEvidenceSelected', \{ count: evidenceCount \}\)/.test(source))
+  assert.ok(/disabled: evidenceCount === 0/.test(source))
+  assert.ok(/disabled: proposalText\.trim\(\) === '' \|\| evidenceCount === 0/.test(source))
+  assert.ok(/setEvidence\(\{\}\)/.test(source))
+})
+
+test('a proposal shows its evidence with the verdict of each book', () => {
+  assert.ok(/t\('proposalEvidenceCount', \{ count: evidenceCount \}\)/.test(source))
+  assert.ok(/proposal\.evidence\?\.details/.test(source))
+  assert.ok(/entry\.reason/.test(source))
+})
+
+test('a long evidence list can be folded away', () => {
+  assert.ok(/proposalExpanded\[proposal\.id\] === true/.test(source))
+  assert.ok(/t\('proposalShowAll', \{ count: evidenceCount \}\)/.test(source))
+  assert.ok(/t\('proposalShowLess'\)/.test(source))
+})
+
+test('each proposal kind carries its own mark and tint', () => {
+  assert.ok(/PROPOSAL_KIND_ICON = \{/.test(source))
+  assert.ok(/className: `bsx-proposal-kind \$\{proposal\.kind/.test(source))
+  assert.ok(/\.bsx-proposal-kind\.exclude-type/.test(source))
+  assert.ok(/\.bsx-proposal-kind\.loosen/.test(source))
+  assert.ok(/\.bsx-proposal-kind\.param/.test(source))
+  assert.ok(/\.bsx-proposal-kind\.priority/.test(source))
 })

@@ -183,6 +183,17 @@ window.__ModuleLoader__.load({
       proposalKindPriority: '调整出版社 / 分类号优先级',
       proposalTextPlaceholder: '这条规则应该怎么改？举一两个例子更好。',
       proposalEvidence: '证据：当前筛选的 {count} 本',
+      proposalEvidenceSelected: '证据：已勾选的 {count} 本',
+      proposalEvidenceNone: '先在表格左边的「证据」列里勾选要引用的书',
+      proposalEvidenceCount: '证据 {count} 本',
+      proposalShowAll: '展开全部 {count} 本',
+      proposalShowLess: '收起',
+      proposalReasonLabel: '判定依据',
+      evidenceCol: '证据',
+      evidencePick: '勾选这本书作为提案证据',
+      evidencePickPage: '本页全选',
+      evidenceClear: '清空勾选',
+      evidencePicked: '已勾选 {count} 本',
       proposalSubmit: '提交提案',
       proposalCancel: '取消',
       proposalAccept: '采纳',
@@ -371,6 +382,17 @@ window.__ModuleLoader__.load({
       proposalKindPriority: 'Adjust publisher / class priority',
       proposalTextPlaceholder: 'How should the rule change? One or two examples help.',
       proposalEvidence: 'Evidence: the {count} books the filter shows',
+      proposalEvidenceSelected: 'Evidence: the {count} books you ticked',
+      proposalEvidenceNone: 'Tick the books that back the proposal in the “Evidence” column first',
+      proposalEvidenceCount: '{count} books of evidence',
+      proposalShowAll: 'Show all {count}',
+      proposalShowLess: 'Show less',
+      proposalReasonLabel: 'Verdict',
+      evidenceCol: 'Evidence',
+      evidencePick: 'Select this book as evidence for a rule proposal',
+      evidencePickPage: 'Select page',
+      evidenceClear: 'Clear',
+      evidencePicked: '{count} ticked',
       proposalSubmit: 'File proposal',
       proposalCancel: 'Cancel',
       proposalAccept: 'Accept',
@@ -523,6 +545,17 @@ window.__ModuleLoader__.load({
       .bsx-proposal:last-child { border-bottom:none; }
       .bsx-proposal-head { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
       .bsx-proposal-kind { font-size:10.5px; padding:1px 7px; border-radius:6px; background: var(--bsx-accent-soft); color: var(--dsw-alias-label-primary); }
+      .bsx-proposal-kind.exclude-type { background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 14%, transparent); }
+      .bsx-proposal-kind.loosen { background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 16%, transparent); }
+      .bsx-proposal-kind.param { background: color-mix(in srgb, var(--dsw-alias-state-idle-primary) 22%, transparent); }
+      .bsx-proposal-kind.priority { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent); }
+      .bsx-proposal-icon { margin-right: 3px; font-size: 10px; }
+      .bsx-evidence-cell { text-align: center; }
+      .bsx-evidence-box { width: 13px; height: 13px; accent-color: var(--dsw-alias-brand-primary); cursor: pointer; }
+      .bsx-evidence-head { text-align: center; font-weight: 500; }
+      .bsx-link { background: none; border: none; padding: 0; font: inherit; font-size: 10.5px; color: var(--dsw-alias-label-secondary); cursor: pointer; text-decoration: underline; }
+      .bsx-link:hover { color: var(--dsw-alias-label-primary); }
+      .bsx-link:disabled { color: var(--bsx-faint); cursor: default; text-decoration: none; }
       .bsx-proposal-status { font-size:10.5px; padding:1px 7px; border-radius:6px; border:1px solid var(--dsw-alias-border-l2); color: var(--dsw-alias-label-secondary); }
       .bsx-proposal-text { font-size:12.5px; margin-top:5px; white-space:pre-wrap; word-break:break-word; }
       .bsx-proposal-meta { color: var(--bsx-faint); font-size:11px; margin-top:4px; }
@@ -690,6 +723,12 @@ window.__ModuleLoader__.load({
     /** Dictionary key of a proposal kind. */
     const PROPOSAL_KIND_KEYS = Object.fromEntries(PROPOSAL_KINDS.map((entry) => [entry.id, entry.label]))
 
+    /** A mark per proposal kind, so the list can be scanned at a glance. */
+    const PROPOSAL_KIND_ICON = { 'exclude-type': '✕', loosen: '↻', param: '±', priority: '★' }
+
+    /** How many evidence books a proposal may point at (the host enforces it too). */
+    const EVIDENCE_MAX = 200
+
     /**
      * Compare two books by one sortable column.
      * @param {string} key - the column key.
@@ -782,6 +821,10 @@ window.__ModuleLoader__.load({
       const [proposalKind, setProposalKind] = React.useState('exclude-type')
       const [proposalText, setProposalText] = React.useState('')
       const [proposalPatch, setProposalPatch] = React.useState('')
+      // Books ticked as evidence for the next proposal, keyed by book id.
+      const [evidence, setEvidence] = React.useState({})
+      // Which proposals show their full evidence list.
+      const [proposalExpanded, setProposalExpanded] = React.useState({})
       const [now, setNow] = React.useState(() => Date.now())
       const [, setLocaleRevision] = React.useState(0)
       const fileRef = React.useRef(null)
@@ -1063,12 +1106,13 @@ window.__ModuleLoader__.load({
       }, [])
 
       /**
-       * File a rule proposal with the books the current filter shows as
-       * evidence. The rule set itself stays untouched: the proposal is a
-       * candidate a human reviews.
+       * File a rule proposal. The evidence is the books the librarian ticked
+       * in the “Evidence” column — not the whole filtered list, which would
+       * drown the proposal in unrelated books. The rule set itself stays
+       * untouched: the proposal is a candidate a human reviews.
        */
       const fileProposal = () => guard('proposal', async () => {
-        const bookIds = visible.map((item) => item.id)
+        const bookIds = Object.keys(evidence)
         if (bookIds.length === 0) return
         const value = await call('proposeRule', {
           sessionId,
@@ -1079,8 +1123,33 @@ window.__ModuleLoader__.load({
         setProposals(Array.isArray(value?.proposals) ? value.proposals : [])
         setProposalText('')
         setProposalOpen(false)
+        setEvidence({})
         setNotice(t('proposalFiled'))
       })
+
+      /** Tick or untick one book as evidence. */
+      const toggleEvidence = (id) => setEvidence((previous) => {
+        const next = { ...previous }
+        if (next[id] === true) delete next[id]
+        else next[id] = true
+        return next
+      })
+
+      /** Tick every book on the current page, or clear the selection. */
+      const togglePageEvidence = (pageIds) => {
+        const allPicked = pageIds.length > 0 && pageIds.every((id) => evidence[id] === true)
+        setEvidence((previous) => {
+          const next = { ...previous }
+          for (const id of pageIds) {
+            if (allPicked) delete next[id]
+            else next[id] = true
+          }
+          return next
+        })
+      }
+
+      /** Drop every ticked book. */
+      const clearEvidence = () => setEvidence({})
 
       /** Accept or reject a proposal; accepting shows the patch to apply. */
       const decideProposal = (id, decision) => guard(`proposal:${id}`, async () => {
@@ -1458,6 +1527,11 @@ window.__ModuleLoader__.load({
       const exportTabLabel = t(FILTER_LABEL[filter] ?? 'scopeAllBooks')
       const exportHintText = `${t('exportHint', { scope: exportTabLabel, count: visible.length })}${query.trim() === '' ? '' : ` ${t('exportHintSearch', { query: query.trim() })}`}`
 
+      // The books ticked as evidence for the next rule proposal.
+      const evidenceCount = Object.keys(evidence).length
+      const pageIds = pageItems.map((item) => item.id)
+      const pageAllPicked = pageIds.length > 0 && pageIds.every((id) => evidence[id] === true)
+
       const toolbar = h('div', { className: 'bsx-row', key: 'toolbar' },
         h('div', { className: 'bsx-chips' }, filterChips),
         h('button', {
@@ -1470,10 +1544,10 @@ window.__ModuleLoader__.load({
         h('button', {
           className: `bsx-btn${proposalOpen ? ' primary' : ''}`,
           type: 'button',
-          title: t('proposalEvidence', { count: visible.length }),
-          disabled: visible.length === 0,
+          title: evidenceCount === 0 ? t('proposalEvidenceNone') : t('proposalEvidenceSelected', { count: evidenceCount }),
+          disabled: evidenceCount === 0,
           onClick: () => setProposalOpen((open) => !open),
-        }, t('proposalFile')),
+        }, evidenceCount === 0 ? t('proposalFile') : `${t('proposalFile')}（${t('evidencePicked', { count: evidenceCount })}）`),
         h('div', { className: 'bsx-row', style: { flex: 1, justifyContent: 'flex-end', minWidth: 320 } },
           h('input', { className: 'bsx-input', value: query, placeholder: t('search'), onChange: (event) => setQuery(event.target.value) }),
           h('span', { className: 'bsx-hint', title: exportHintText }, exportHintText),
@@ -1526,6 +1600,16 @@ window.__ModuleLoader__.load({
       for (const item of pageItems) {
         const open = expanded[item.id] === true
         rows.push(h('tr', { key: item.id },
+          h('td', { className: 'bsx-evidence-cell' },
+            h('input', {
+              className: 'bsx-evidence-box',
+              type: 'checkbox',
+              checked: evidence[item.id] === true,
+              title: t('evidencePick'),
+              'aria-label': `${t('evidencePick')}：${item.title}`,
+              onChange: () => toggleEvidence(item.id),
+            }),
+          ),
           h('td', { style: { color: 'var(--bsx-faint)', fontVariantNumeric: 'tabular-nums' } }, item.no),
           h('td', {},
             h('button', {
@@ -1561,7 +1645,7 @@ window.__ModuleLoader__.load({
         ))
         if (open) {
           rows.push(h('tr', { key: `${item.id}-detail` },
-            h('td', { colSpan: 10, style: { background: 'var(--dsw-alias-bg-layer-1)', padding: '10px 12px' } },
+            h('td', { colSpan: 11, style: { background: 'var(--dsw-alias-bg-layer-1)', padding: '10px 12px' } },
               h('div', { style: { display: 'flex', flexDirection: 'column', gap: 6 } },
                 item.reason === ''
                   ? null
@@ -1580,8 +1664,8 @@ window.__ModuleLoader__.load({
       }
 
       const emptyRow = items.length === 0
-        ? h('tr', {}, h('td', { colSpan: 10, style: { padding: 0 } }, pickPrompt))
-        : h('tr', {}, h('td', { colSpan: 10, style: { padding: '40px 16px', textAlign: 'center' } },
+        ? h('tr', {}, h('td', { colSpan: 11, style: { padding: 0 } }, pickPrompt))
+        : h('tr', {}, h('td', { colSpan: 11, style: { padding: '40px 16px', textAlign: 'center' } },
           h('div', { className: 'bsx-empty-title' }, t('emptyTitle')),
           h('div', { className: 'bsx-empty-body', style: { marginTop: 4 } }, t('emptyFiltered')),
         ))
@@ -1665,6 +1749,7 @@ window.__ModuleLoader__.load({
         h('div', { className: 'bsx-table-wrap' },
           h('table', { className: 'bsx-table' },
             h('colgroup', {},
+              h('col', { style: { width: 38 } }),
               h('col', { style: { width: 46 } }),
               h('col', { style: { width: 200 } }),
               h('col', { style: { width: 112 } }),
@@ -1677,6 +1762,15 @@ window.__ModuleLoader__.load({
               h('col', { style: { width: 120 } }),
             ),
             h('thead', {}, h('tr', {},
+              h('th', { className: 'bsx-evidence-head', title: t('evidenceCol') },
+                h('button', {
+                  type: 'button',
+                  className: 'bsx-link',
+                  title: pageAllPicked ? t('evidenceClear') : t('evidencePickPage'),
+                  disabled: pageIds.length === 0,
+                  onClick: () => togglePageEvidence(pageIds),
+                }, pageAllPicked ? t('evidenceClear') : t('evidencePickPage')),
+              ),
               h('th', {}, t('colNo')),
               sortHeader('title', t('colTitle')),
               sortHeader('publisher', t('colPublisher')),
@@ -1720,13 +1814,20 @@ window.__ModuleLoader__.load({
 
       const proposalBar = h('div', { className: 'bsx-batchbar', key: 'proposalbar', style: { flexDirection: 'column', alignItems: 'stretch' } },
         h('div', { className: 'bsx-form-row' },
-          h('span', { className: 'bsx-hint' }, t('proposalEvidence', { count: visible.length })),
+          h('span', { className: 'bsx-hint' }, evidenceCount === 0
+            ? t('proposalEvidenceNone')
+            : t('proposalEvidenceSelected', { count: evidenceCount })),
           h('select', {
             className: 'bsx-select',
             value: proposalKind,
             onChange: (event) => setProposalKind(event.target.value),
           }, PROPOSAL_KINDS.map((entry) => h('option', { key: entry.id, value: entry.id }, t(entry.label)))),
-          h('button', { className: 'bsx-btn small primary', type: 'button', disabled: proposalText.trim() === '', onClick: fileProposal }, t('proposalSubmit')),
+          h('button', {
+            className: 'bsx-btn small primary',
+            type: 'button',
+            disabled: proposalText.trim() === '' || evidenceCount === 0,
+            onClick: fileProposal,
+          }, t('proposalSubmit')),
           h('button', { className: 'bsx-btn small', type: 'button', onClick: () => setProposalOpen(false) }, t('proposalCancel')),
         ),
         h('textarea', {
@@ -1854,14 +1955,35 @@ window.__ModuleLoader__.load({
             h('div', { className: 'bsx-hint', style: { margin: '4px 0 8px' } }, t('proposalsHint')),
             proposals.length === 0
               ? h('div', { className: 'bsx-hint' }, t('proposalsEmpty'))
-              : h('div', {}, ...proposals.map((proposal) => h('div', { className: 'bsx-proposal', key: proposal.id },
+              : h('div', {}, ...proposals.map((proposal) => {
+                const details = Array.isArray(proposal.evidence?.details) ? proposal.evidence.details : []
+                const titles = Array.isArray(proposal.evidence?.titles) ? proposal.evidence.titles : []
+                const evidenceCount = proposal.evidence?.bookIds?.length ?? details.length
+                const expanded = proposalExpanded[proposal.id] === true
+                const shownDetails = expanded ? details : details.slice(0, 3)
+                const shownTitles = expanded ? titles : titles.slice(0, 3)
+                const evidenceText = shownDetails.length > 0
+                  ? shownDetails.map((entry) => (entry.reason
+                    ? `《${entry.title}》（${entry.reason}）`
+                    : `《${entry.title}》`)).join('、')
+                  : shownTitles.map((title) => `《${title}》`).join('、')
+                return h('div', { className: 'bsx-proposal', key: proposal.id },
                 h('div', { className: 'bsx-proposal-head' },
-                  h('span', { className: 'bsx-proposal-kind' }, t(PROPOSAL_KIND_KEYS[proposal.kind] ?? 'proposalKindExcludeType')),
+                  h('span', { className: `bsx-proposal-kind ${proposal.kind ?? 'exclude-type'}` },
+                    h('span', { className: 'bsx-proposal-icon' }, PROPOSAL_KIND_ICON[proposal.kind] ?? '•'),
+                    t(PROPOSAL_KIND_KEYS[proposal.kind] ?? 'proposalKindExcludeType')),
                   h('span', { className: 'bsx-proposal-status' }, proposal.status === 'accepted' ? t('proposalStatusAccepted') : proposal.status === 'rejected' ? t('proposalStatusRejected') : t('proposalStatusPending')),
                   h('span', { className: 'bsx-proposal-meta' }, proposal.author ?? ''),
                 ),
                 h('div', { className: 'bsx-proposal-text' }, proposal.text ?? ''),
-                h('div', { className: 'bsx-proposal-meta' }, `${t('proposalEvidence', { count: proposal.evidence?.bookIds?.length ?? 0 })}：${(proposal.evidence?.titles ?? []).slice(0, 3).join('、')}`),
+                h('div', { className: 'bsx-proposal-meta' }, `${t('proposalEvidenceCount', { count: evidenceCount })}：${evidenceText}`),
+                evidenceCount > 3
+                  ? h('button', {
+                    type: 'button',
+                    className: 'bsx-link',
+                    onClick: () => setProposalExpanded((previous) => ({ ...previous, [proposal.id]: !expanded })),
+                  }, expanded ? t('proposalShowLess') : t('proposalShowAll', { count: evidenceCount }))
+                  : null,
                 proposal.profile?.publishers?.length > 0
                   ? h('div', { className: 'bsx-proposal-meta' }, proposal.profile.publishers.map((hit) => `${hit.name}×${hit.count}`).join(' · '))
                   : null,
@@ -1871,7 +1993,7 @@ window.__ModuleLoader__.load({
                     h('button', { className: 'bsx-btn small', type: 'button', onClick: () => decideProposal(proposal.id, 'rejected') }, t('proposalReject')),
                   )
                   : null,
-              ))),
+              )})),
             proposalPatch === '' ? null : h('div', {},
               h('div', { className: 'bsx-card-title', style: { marginTop: 12 } }, t('proposalPatch')),
               h('pre', { className: 'bsx-patch' }, proposalPatch),

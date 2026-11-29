@@ -97,6 +97,12 @@ const PROPOSAL_KINDS = ['exclude-type', 'loosen', 'param', 'priority']
 /** How long a proposal's text may be. */
 const PROPOSAL_TEXT_MAX = 500
 
+/** How many books one proposal may point at. */
+const PROPOSAL_EVIDENCE_MAX = 200
+
+/** How many evidence books keep their verdict details. */
+const PROPOSAL_DETAIL_MAX = 50
+
 /** An error that maps onto a specific HTTP status for the JSON route. */
 class RequestError extends Error {
   constructor(status, code, message) {
@@ -512,7 +518,13 @@ function proposalPatch(proposal, ruleSet) {
   } else {
     suggestion = `  // 调整 classRules / whitelist 中对应条目：${proposal.text}`
   }
-  const evidence = (proposal.evidence?.titles ?? []).slice(0, 8).map((title) => `《${title}》`).join('、')
+  const details = proposal.evidence?.details ?? []
+  const evidence = details.length > 0
+    ? details.slice(0, 8).map((entry) => {
+      const verdict = String(entry.reason ?? '').trim()
+      return `《${entry.title}》${verdict === '' ? '' : `（${verdict}）`}`
+    }).join('、')
+    : (proposal.evidence?.titles ?? []).slice(0, 8).map((title) => `《${title}》`).join('、')
   return `# 规则提案 ${proposal.id}
 
 - 类型：${kind}（${heading}）
@@ -1083,7 +1095,10 @@ export function apply(ctx) {
       }
       const ids = Array.isArray(payload.bookIds) ? payload.bookIds.map((value) => String(value)) : []
       if (ids.length === 0) {
-        throw new RequestError(400, 'missing-evidence', '提案必须带证据：请先筛选出相关的书，再记为规则问题。')
+        throw new RequestError(400, 'missing-evidence', '提案必须带证据：请在书目表里勾选相关的书，再记为规则问题。')
+      }
+      if (ids.length > PROPOSAL_EVIDENCE_MAX) {
+        throw new RequestError(400, 'too-much-evidence', `一次最多 ${PROPOSAL_EVIDENCE_MAX} 本证据，请挑最相关的几本或分批提出。`)
       }
       const wanted = new Set(ids)
       const books = state.items.filter((item) => wanted.has(item.id))
@@ -1092,7 +1107,19 @@ export function apply(ctx) {
         id: `prop-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
         kind,
         text,
-        evidence: { bookIds: books.map((book) => book.id), titles: books.map((book) => String(book.title ?? '')) },
+        evidence: {
+          bookIds: books.map((book) => book.id),
+          titles: books.map((book) => String(book.title ?? '')),
+          // Why the model said what it said: without this a reviewer cannot
+          // tell whether the evidence backs the proposal.
+          details: books.slice(0, PROPOSAL_DETAIL_MAX).map((book) => ({
+            id: book.id,
+            title: String(book.title ?? ''),
+            status: String(book.status ?? ''),
+            reason: String(book.reason ?? ''),
+            source: String(book.source ?? ''),
+          })),
+        },
         profile: profileOf(books),
         author: String(payload.author ?? '').trim() || '馆员',
         createdAt: new Date().toISOString(),
