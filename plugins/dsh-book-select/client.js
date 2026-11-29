@@ -115,6 +115,13 @@ window.__ModuleLoader__.load({
       detailClose: '收起',
       detailSummary: '内容简介',
       detailHint: '敏感词提示',
+      detailReason: '判定依据',
+      batchChange: '批量改判',
+      batchScope: '把当前筛选出的 {count} 本（{scope}）一起改为',
+      batchApply: '确认改判 {count} 本',
+      batchCancel: '取消',
+      batchStatusLabel: '改为',
+      sortHint: '点击按此列排序，再点一次切换升降序',
       detailIsbn: 'ISBN',
       detailEdition: '版次',
       pageNote: '页码为空或不是“N 页”格式的记录按原规则放行（不猜页码）；显示「—」表示原表没有该字段。',
@@ -256,6 +263,13 @@ window.__ModuleLoader__.load({
       detailClose: 'Hide',
       detailSummary: 'Summary',
       detailHint: 'Keyword hint',
+      detailReason: 'Reason',
+      batchChange: 'Batch override',
+      batchScope: 'Change the {count} books the current filter shows ({scope}) to',
+      batchApply: 'Override {count} books',
+      batchCancel: 'Cancel',
+      batchStatusLabel: 'New verdict',
+      sortHint: 'Click to sort by this column, click again to flip the direction',
       detailIsbn: 'ISBN',
       detailEdition: 'Edition',
       pageNote: 'Records with a blank page field (or one that is not “N 页”) pass, as the original rule never guesses page counts; “—” means the source table had no such column.',
@@ -306,6 +320,7 @@ window.__ModuleLoader__.load({
         --bsx-line-strong: color-mix(in srgb, var(--dsw-alias-label-secondary) 34%, transparent);
         --bsx-faint: var(--dsw-alias-label-secondary);
         --bsx-hover: color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent);
+        --bsx-zebra: color-mix(in srgb, var(--dsw-alias-label-primary) 3%, transparent);
         --bsx-success-soft: color-mix(in srgb, var(--dsw-alias-state-success-primary) 15%, transparent);
         --bsx-warn-soft: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 16%, transparent);
         --bsx-warn-text: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 86%, var(--dsw-alias-label-primary));
@@ -363,7 +378,14 @@ window.__ModuleLoader__.load({
       .bsx-table th { position:sticky; top:0; z-index:2; text-align:left; font-weight:500; color: var(--bsx-faint); background: var(--dsw-alias-bg-layer-2); padding:6px 10px; border-bottom:1px solid var(--dsw-alias-border-l2); white-space:nowrap; }
       .bsx-table td { padding:6px 10px; border-bottom:1px solid var(--dsw-alias-border-l1); vertical-align:top; }
       .bsx-table tr:last-child td { border-bottom:none; }
+      .bsx-table tbody tr:nth-child(even) td { background: var(--bsx-zebra); }
       .bsx-table tbody tr:hover td { background: var(--bsx-hover); }
+      .bsx-table th.bsx-num { text-align:right; }
+      .bsx-num { text-align:right; font-variant-numeric:tabular-nums; }
+      .bsx-sort { display:inline-flex; align-items:center; gap:4px; background:none; border:none; padding:0; font:inherit; color:inherit; cursor:pointer; }
+      .bsx-sort:hover { color: var(--dsw-alias-label-primary); }
+      .bsx-sort-mark { font-size:9px; opacity:.7; }
+      .bsx-title-toggle { display:block; width:100%; text-align:left; background:none; border:none; padding:0; font:inherit; font-weight:500; color:inherit; cursor:pointer; }
       .bsx-clamp { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
       .bsx-clamp.one { -webkit-line-clamp:1; }
       .bsx-runbar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; flex:none; }
@@ -373,11 +395,16 @@ window.__ModuleLoader__.load({
       .bsx-badge.review { background: var(--bsx-warn-soft); color: var(--bsx-warn-text); }
       .bsx-badge.failed { background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 13%, transparent); color: var(--dsw-alias-state-error-primary); border:1px dashed currentColor; }
       .bsx-reason { color: var(--dsw-alias-label-primary); font-size:12px; line-height:1.5; margin-top:2px; white-space:pre-wrap; word-break:break-word; }
+      .bsx-reason-clamp { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; white-space:normal; }
       .bsx-meta { color: var(--dsw-alias-label-secondary); font-size:11.5px; line-height:1.45; margin-top:2px; white-space:pre-wrap; word-break:break-word; }
       .bsx-note { width:100%; min-height:30px; box-sizing:border-box; resize:vertical; border:1px solid transparent; border-radius:6px; background: transparent; color: var(--dsw-alias-label-primary); font:inherit; font-size:11.5px; line-height:1.45; padding:2px 4px; }
       .bsx-note:hover { border-color: var(--dsw-alias-border-l2); }
       .bsx-note:focus { outline:none; border-color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-bg-layer-2); }
-      .bsx-note::placeholder { color: var(--bsx-faint); }
+      .bsx-note::placeholder { color: transparent; }
+      .bsx-table tbody tr:hover .bsx-note::placeholder, .bsx-note:focus::placeholder { color: var(--bsx-faint); }
+      .bsx-note-detail { min-height:56px; border-color: var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2); }
+      .bsx-note-detail::placeholder { color: var(--bsx-faint); }
+      .bsx-batchbar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; flex:none; padding:6px 10px; border:1px solid var(--dsw-alias-border-l2); border-radius:8px; background: var(--dsw-alias-bg-layer-1); }
       .bsx-select { border:1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); border-radius:6px; padding:1px 4px; font:inherit; font-size:11px; }
       .bsx-progress { height:4px; border-radius:999px; background: var(--bsx-layer-3); overflow:hidden; }
       .bsx-progress > div { height:100%; background: var(--dsw-alias-brand-primary); transition: width .3s ease; }
@@ -537,6 +564,29 @@ window.__ModuleLoader__.load({
     /** Rows rendered at once; filters and export still see every record. */
     const PAGE_SIZES = [20, 50, 100, 200]
 
+    /** Columns the table can sort by; the rest keep the import order. */
+    const SORT_KEYS = ['title', 'publisher', 'cls', 'year', 'price', 'pages', 'status']
+
+    /** Status order for sorting: the books that need a human first. */
+    const STATUS_ORDER = ['review', 'pending', 'failed', 'passed', 'rejected']
+
+    /**
+     * Compare two books by one sortable column.
+     * @param {string} key - the column key.
+     * @param {object} left - the first book.
+     * @param {object} right - the second book.
+     * @returns {number} the comparison result.
+     */
+    function compareBy(key, left, right) {
+      if (key === 'status') return STATUS_ORDER.indexOf(left.status) - STATUS_ORDER.indexOf(right.status)
+      if (key === 'year' || key === 'price') return (Number(left[key]) || 0) - (Number(right[key]) || 0)
+      if (key === 'pages') {
+        const digits = (value) => Number.parseInt(String(value ?? '').replace(/\D/g, ''), 10) || 0
+        return digits(left.pages) - digits(right.pages)
+      }
+      return String(left[key] ?? '').localeCompare(String(right[key] ?? ''), 'zh-Hans-CN')
+    }
+
     /** Host-side state key: one shared acquisition list for the whole app. */
     const WORKSPACE_ID = 'workbench'
 
@@ -598,6 +648,12 @@ window.__ModuleLoader__.load({
       const [showAllBatches, setShowAllBatches] = React.useState(false)
       // Uncommitted text of the note cell being edited, keyed by book id.
       const [noteDraft, setNoteDraft] = React.useState({})
+      // Sorting: no key means "keep the import order".
+      const [sortKey, setSortKey] = React.useState(null)
+      const [sortDir, setSortDir] = React.useState('asc')
+      // The batch override panel: change every book the current filter shows.
+      const [batchOpen, setBatchOpen] = React.useState(false)
+      const [batchStatus, setBatchStatus] = React.useState('rejected')
       const [now, setNow] = React.useState(() => Date.now())
       const [, setLocaleRevision] = React.useState(0)
       const fileRef = React.useRef(null)
@@ -743,18 +799,26 @@ window.__ModuleLoader__.load({
         })
       }, [items, filter, query])
 
+      // Sorting happens on the filtered set, so the table, the pager and the
+      // export all speak the same order.
+      const sorted = React.useMemo(() => {
+        if (sortKey === null) return visible
+        const factor = sortDir === 'desc' ? -1 : 1
+        return [...visible].sort((left, right) => factor * compareBy(sortKey, left, right))
+      }, [visible, sortKey, sortDir])
+
       // Paging: the table shows one page at a time, the export keeps every row.
-      const pageCount = Math.max(1, Math.ceil(visible.length / pageSize))
+      const pageCount = Math.max(1, Math.ceil(sorted.length / pageSize))
       const currentPage = Math.min(page, pageCount)
       const pageItems = React.useMemo(
-        () => visible.slice((currentPage - 1) * pageSize, currentPage * pageSize),
-        [visible, currentPage, pageSize],
+        () => sorted.slice((currentPage - 1) * pageSize, currentPage * pageSize),
+        [sorted, currentPage, pageSize],
       )
 
-      // A new filter, search or dataset starts at the first page again.
+      // A new filter, search, dataset or sort starts at the first page again.
       React.useEffect(() => {
         setPage(1)
-      }, [filter, query, totalBooks, pageSize])
+      }, [filter, query, totalBooks, pageSize, sortKey, sortDir])
 
       const guard = async (kind, task) => {
         setBusy(kind)
@@ -832,6 +896,37 @@ window.__ModuleLoader__.load({
         setItems((previous) => previous.map((item) => (item.id === id ? { ...item, note } : item)))
       })
 
+      /**
+       * Sort by one column: a new column starts ascending, the same column
+       * flips direction. The order never touches a verdict.
+       * @param {string} key - the column key.
+       */
+      const toggleSort = (key) => {
+        if (sortKey === key) {
+          setSortDir((direction) => (direction === 'asc' ? 'desc' : 'asc'))
+          return
+        }
+        setSortKey(key)
+        setSortDir('asc')
+      }
+
+      /**
+       * Override every book the current filter shows in one call. The scope
+       * is the filtered list on purpose: it is exactly the pile the librarian
+       * is looking at.
+       */
+      const applyBatch = () => guard('batch', async () => {
+        const ids = visible.map((item) => item.id)
+        if (ids.length === 0) return
+        const result = await call('setStatus', { sessionId, ids, status: batchStatus })
+        const wanted = new Set(ids)
+        setSummary(result)
+        setItems((previous) => previous.map((item) => (wanted.has(item.id)
+          ? { ...item, status: batchStatus, source: 'manual' }
+          : item)))
+        setBatchOpen(false)
+      })
+
       /** Re-read the saved-list index; every import and judged batch adds one. */
       const refreshHistory = React.useCallback(async () => {
         const value = await call('history', {})
@@ -901,7 +996,7 @@ window.__ModuleLoader__.load({
             ? baseColumns.map((_, column) => item.cells[column] ?? '')
             : fallbackCells(item)
         )
-        const rows = visible.map((item) => [
+        const rows = sorted.map((item) => [
           ...sourceCells(item),
           t(STATUS_LABEL[item.status] ?? 'statusPending'),
           item.reason,
@@ -1196,6 +1291,13 @@ window.__ModuleLoader__.load({
 
       const toolbar = h('div', { className: 'bsx-row', key: 'toolbar' },
         h('div', { className: 'bsx-chips' }, filterChips),
+        h('button', {
+          className: `bsx-btn${batchOpen ? ' primary' : ''}`,
+          type: 'button',
+          title: t('batchScope', { scope: exportTabLabel, count: visible.length }),
+          disabled: visible.length === 0,
+          onClick: () => setBatchOpen((open) => !open),
+        }, t('batchChange')),
         h('div', { className: 'bsx-row', style: { flex: 1, justifyContent: 'flex-end', minWidth: 320 } },
           h('input', { className: 'bsx-input', value: query, placeholder: t('search'), onChange: (event) => setQuery(event.target.value) }),
           h('span', { className: 'bsx-hint', title: exportHintText }, exportHintText),
@@ -1211,14 +1313,49 @@ window.__ModuleLoader__.load({
       )
 
       const rows = []
+      /**
+       * The note editor for one book. The inline cell and the expanded row
+       * share the same draft and the same save rule, so a note written in
+       * either place ends up in the same place.
+       * @param {object} item - the book.
+       * @param {boolean} detail - true for the wide editor in the expanded row.
+       * @returns {object} the textarea element.
+       */
+      const noteEditor = (item, detail = false) => h('textarea', {
+        className: detail ? 'bsx-note bsx-note-detail' : 'bsx-note',
+        rows: detail ? 3 : 2,
+        placeholder: t('notePlaceholder'),
+        value: noteDraft[item.id] ?? item.note ?? '',
+        onChange: (event) => setNoteDraft((previous) => ({ ...previous, [item.id]: event.target.value })),
+        onBlur: () => {
+          const draft = noteDraft[item.id]
+          if (draft === undefined) return
+          if (draft.trim() === String(item.note ?? '').trim()) {
+            setNoteDraft((previous) => {
+              const next = { ...previous }
+              delete next[item.id]
+              return next
+            })
+            return
+          }
+          void saveNote(item.id, draft)
+        },
+        onKeyDown: (event) => {
+          if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+            event.preventDefault()
+            event.currentTarget.blur()
+          }
+        },
+      })
       for (const item of pageItems) {
         const open = expanded[item.id] === true
         rows.push(h('tr', { key: item.id },
           h('td', { style: { color: 'var(--bsx-faint)', fontVariantNumeric: 'tabular-nums' } }, item.no),
           h('td', {},
-            h('div', {
-              className: open ? '' : 'bsx-clamp',
-              style: { fontWeight: 500, cursor: 'pointer' },
+            h('button', {
+              type: 'button',
+              className: `bsx-title-toggle${open ? '' : ' bsx-clamp'}`,
+              'aria-expanded': open,
               title: open ? t('detailClose') : t('detailOpen'),
               onClick: () => toggleDetail(item.id),
             }, `${open ? '▾' : '▸'} ${item.title}`),
@@ -1227,57 +1364,39 @@ window.__ModuleLoader__.load({
           ),
           h('td', { title: item.publisher }, h('div', { className: 'bsx-clamp one' }, item.publisher)),
           h('td', { style: { fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 11 } }, item.cls),
-          h('td', {}, item.year === 0 ? '—' : String(item.year)),
-          h('td', { style: { fontVariantNumeric: 'tabular-nums' } }, item.price === 0 ? '—' : String(item.price)),
-          h('td', {}, item.pages === '' ? '—' : item.pages),
+          h('td', { className: 'bsx-num' }, item.year === 0 ? '—' : String(item.year)),
+          h('td', { className: 'bsx-num' }, item.price === 0 ? '—' : String(item.price)),
+          h('td', { className: 'bsx-num' }, item.pages === '' ? '—' : item.pages),
           h('td', {},
             h('span', { className: `bsx-badge ${item.status}` }, t(STATUS_LABEL[item.status] ?? 'statusPending')),
             item.source === '' ? null : h('div', { className: 'bsx-meta' }, t(SOURCE_LABEL[item.source] ?? 'sourceAi')),
           ),
           h('td', {},
-            item.reason === '' ? h('div', { className: 'bsx-meta' }, '—') : h('div', { className: 'bsx-reason' }, item.reason),
+            item.reason === ''
+              ? h('div', { className: 'bsx-meta' }, '—')
+              : h('div', { className: 'bsx-reason bsx-reason-clamp', title: item.reason }, item.reason),
             h('select', {
               className: 'bsx-select',
               value: item.status,
               onChange: (event) => override(item.id, event.target.value),
             }, ['passed', 'rejected', 'review', 'pending', 'failed'].map((status) => h('option', { key: status, value: status }, t(STATUS_LABEL[status])))),
           ),
-          h('td', {},
-            h('textarea', {
-              className: 'bsx-note',
-              rows: 2,
-              placeholder: t('notePlaceholder'),
-              value: noteDraft[item.id] ?? item.note ?? '',
-              onChange: (event) => setNoteDraft((previous) => ({ ...previous, [item.id]: event.target.value })),
-              onBlur: () => {
-                const draft = noteDraft[item.id]
-                if (draft === undefined) return
-                if (draft.trim() === String(item.note ?? '').trim()) {
-                  setNoteDraft((previous) => {
-                    const next = { ...previous }
-                    delete next[item.id]
-                    return next
-                  })
-                  return
-                }
-                void saveNote(item.id, draft)
-              },
-              onKeyDown: (event) => {
-                if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-                  event.preventDefault()
-                  event.currentTarget.blur()
-                }
-              },
-            }),
-          ),
+          h('td', {}, noteEditor(item)),
         ))
         if (open) {
           rows.push(h('tr', { key: `${item.id}-detail` },
             h('td', { colSpan: 10, style: { background: 'var(--dsw-alias-bg-layer-1)', padding: '10px 12px' } },
               h('div', { style: { display: 'flex', flexDirection: 'column', gap: 6 } },
+                item.reason === ''
+                  ? null
+                  : h('div', { className: 'bsx-reason' }, `${t('detailReason')}：${item.reason}`),
                 h('div', { style: { whiteSpace: 'pre-wrap', lineHeight: 1.6 } }, item.summary === '' ? '—' : item.summary),
                 h('div', { className: 'bsx-hint' }, `${t('detailIsbn')} ${item.isbn === '' ? '—' : item.isbn} · ${t('detailEdition')} ${item.edition === '' ? '—' : item.edition}`),
                 item.hint === '' ? null : h('div', { className: 'bsx-hint' }, `${t('detailHint')}：${item.hint}`),
+                h('div', { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
+                  h('div', { className: 'bsx-hint' }, t('colNote')),
+                  noteEditor(item, true),
+                ),
               ),
             ),
           ))
@@ -1345,6 +1464,27 @@ window.__ModuleLoader__.load({
         ),
       )
 
+      /**
+       * A table header that sorts. The arrow shows which way the next click
+       * will go, and `aria-sort` keeps the state readable for screen readers.
+       * @param {string} key - the column key.
+       * @param {string} label - the header label.
+       * @param {string} extra - extra class names for the cell.
+       * @returns {object} the header cell element.
+       */
+      const sortHeader = (key, label, extra = '') => {
+        const active = sortKey === key
+        const direction = active ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'
+        return h('th', { className: extra, 'aria-sort': direction },
+          h('button', {
+            type: 'button',
+            className: 'bsx-sort',
+            title: t('sortHint'),
+            onClick: () => toggleSort(key),
+          }, label, active ? h('span', { className: 'bsx-sort-mark' }, sortDir === 'asc' ? '▲' : '▼') : null),
+        )
+      }
+
       const table = h('div', { style: { display: 'flex', flexDirection: 'column', gap: 4, flex: 1, minHeight: 0 } },
         h('div', { className: 'bsx-table-wrap' },
           h('table', { className: 'bsx-table' },
@@ -1358,17 +1498,17 @@ window.__ModuleLoader__.load({
               h('col', { style: { width: 62 } }),
               h('col', { style: { width: 68 } }),
               h('col', {}),
-              h('col', { style: { width: 180 } }),
+              h('col', { style: { width: 120 } }),
             ),
             h('thead', {}, h('tr', {},
               h('th', {}, t('colNo')),
-              h('th', {}, t('colTitle')),
-              h('th', {}, t('colPublisher')),
-              h('th', {}, t('colCls')),
-              h('th', {}, t('colYear')),
-              h('th', {}, t('colPrice')),
-              h('th', {}, t('colPages')),
-              h('th', {}, t('colStatus')),
+              sortHeader('title', t('colTitle')),
+              sortHeader('publisher', t('colPublisher')),
+              sortHeader('cls', t('colCls')),
+              sortHeader('year', t('colYear'), 'bsx-num'),
+              sortHeader('price', t('colPrice'), 'bsx-num'),
+              sortHeader('pages', t('colPages'), 'bsx-num'),
+              sortHeader('status', t('colStatus')),
               h('th', {}, t('colReason')),
               h('th', {}, t('colNote')),
             )),
@@ -1386,10 +1526,27 @@ window.__ModuleLoader__.load({
 
       // The workspace keeps its full shape before the first import: counters at
       // zero, controls disabled, and the picker inside the empty table.
+      // The batch bar acts on the books the current filter shows. The librarian
+      // opens it, picks the new verdict and confirms once.
+      const batchBar = h('div', { className: 'bsx-batchbar', key: 'batchbar' },
+        h('span', { className: 'bsx-hint' }, t('batchScope', { scope: exportTabLabel, count: visible.length })),
+        h('label', { className: 'bsx-hint', style: { display: 'flex', alignItems: 'center', gap: 6 } },
+          t('batchStatusLabel'),
+          h('select', {
+            className: 'bsx-select',
+            value: batchStatus,
+            onChange: (event) => setBatchStatus(event.target.value),
+          }, ['rejected', 'passed', 'review', 'pending'].map((status) => h('option', { key: status, value: status }, t(STATUS_LABEL[status])))),
+        ),
+        h('button', { className: 'bsx-btn small primary', type: 'button', onClick: applyBatch }, t('batchApply', { count: visible.length })),
+        h('button', { className: 'bsx-btn small', type: 'button', onClick: () => setBatchOpen(false) }, t('batchCancel')),
+      )
+
       const dataPanel = h('div', { key: 'data', style: { display: 'flex', flexDirection: 'column', gap: 8, flex: 1, minHeight: 0 } },
         runBar,
         monitorOpen ? monitorBody : null,
         toolbar,
+        batchOpen ? batchBar : null,
         table,
       )
 

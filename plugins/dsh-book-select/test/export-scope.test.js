@@ -13,7 +13,10 @@ test('the export scope selector is gone', () => {
 })
 
 test('the export writes exactly the rows the current view shows', () => {
-  assert.ok(/const rows = visible\.map\(/.test(source), '导出没有直接用当前视图的 visible')
+  // `sorted` is the filtered list in table order: same books, current sort.
+  assert.ok(/const rows = sorted\.map\(/.test(source), '导出没有用当前视图的排序结果')
+  assert.ok(/const sorted = React\.useMemo/.test(source), '当前视图的排序结果不是派生出来的')
+  assert.ok(/if \(sortKey === null\) return visible/.test(source), '排序没有以当前视图为底')
   assert.ok(!/visible\.filter\(\(item\) => item\.status === 'passed'\)/.test(source), '导出还在单独过滤「通过」')
 })
 

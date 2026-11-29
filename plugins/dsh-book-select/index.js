@@ -680,21 +680,43 @@ export function apply(ctx) {
     }
   }
 
-  /** Manual override of one book's verdict — the librarian's final say. */
+  /**
+   * Manual override of one book's verdict — the librarian's final say. Also
+   * serves the batch override: the browser hands over the ids it selected
+   * (the books the current filter shows) and every one of them is overridden
+   * in a single call, so a hundred books cost one request instead of a
+   * hundred.
+   * @param {object} state - the session state.
+   * @param {{id?: string, ids?: string[], status: string, reason?: string}} payload - the books and the new verdict.
+   * @returns {object} the summary after the override, with the number of books changed.
+   */
   const doSetStatus = (state, payload) => {
-    const id = String(payload.id ?? '')
     const status = String(payload.status ?? '')
     if (!['pending', 'passed', 'rejected', 'review', 'failed'].includes(status)) {
       throw new RequestError(400, 'invalid-status', `不支持的状态：${status}`)
     }
-    const book = state.items.find((item) => item.id === id)
-    if (book === undefined) throw new RequestError(404, 'not-found', `找不到编号为 ${id} 的图书。`)
-    book.status = status
-    book.source = 'manual'
-    if (typeof payload.reason === 'string' && payload.reason.trim() !== '') book.reason = payload.reason.trim()
+    const ids = Array.isArray(payload.ids)
+      ? payload.ids.map((value) => String(value ?? '')).filter((value) => value !== '')
+      : []
+    const single = String(payload.id ?? '')
+    const targets = ids.length > 0 ? ids : single === '' ? [] : [single]
+    if (targets.length === 0) throw new RequestError(400, 'missing-target', '没有指定要改判的图书。')
+    const wanted = new Set(targets)
+    const books = state.items.filter((item) => wanted.has(item.id))
+    if (books.length === 0) {
+      throw new RequestError(404, 'not-found', targets.length === 1
+        ? `找不到编号为 ${targets[0]} 的图书。`
+        : `找不到要改判的图书（共 ${targets.length} 个编号）。`)
+    }
+    const reason = typeof payload.reason === 'string' ? payload.reason.trim() : ''
+    for (const book of books) {
+      book.status = status
+      book.source = 'manual'
+      if (reason !== '') book.reason = reason
+    }
     state.revision++
     void persist(state)
-    return summaryOf(state, ctx)
+    return { ...summaryOf(state, ctx), updated: books.length }
   }
 
   /**
@@ -844,7 +866,7 @@ export function apply(ctx) {
    */
   const tool = {
     name: 'book_select',
-    description: 'Acquisition screening for the sidebar "选书 / Book Select" panel. The panel holds one shared book list for the whole app: import an acquisition list (pasted table text, CSV, TSV, JSON array, or base64 .xlsx), run the deterministic prefilter plus model screening, read the verdicts, or ask about the selection rules themselves. `run` starts a background job and returns immediately; poll `status` (or `results`) until `job.running` is false. A run only screens books still in `pending`, then retries books parked in `failed` (a model/transport error, not a verdict); it never re-judges a book that already has a verdict. `run` screens up to `concurrency` batches at once (1-6, default 6). Statuses are pending/passed/rejected/review/failed; `set_status` overrides one book manually; `set_note` stores the librarian\'s own remark on one book without changing its verdict.',
+    description: 'Acquisition screening for the sidebar "选书 / Book Select" panel. The panel holds one shared book list for the whole app: import an acquisition list (pasted table text, CSV, TSV, JSON array, or base64 .xlsx), run the deterministic prefilter plus model screening, read the verdicts, or ask about the selection rules themselves. `run` starts a background job and returns immediately; poll `status` (or `results`) until `job.running` is false. A run only screens books still in `pending`, then retries books parked in `failed` (a model/transport error, not a verdict); it never re-judges a book that already has a verdict. `run` screens up to `concurrency` batches at once (1-6, default 6). Statuses are pending/passed/rejected/review/failed; `set_status` overrides one book manually (or several, with `book_ids`); `set_note` stores the librarian\'s own remark on one book without changing its verdict.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -865,6 +887,7 @@ export function apply(ctx) {
         batch_size: { type: 'integer', description: 'For run: books per model call (5-40, default 15).' },
         concurrency: { type: 'integer', description: 'For run: how many batches to screen at once (1-6, default 6).' },
         book_id: { type: 'string', description: 'For set_status / set_note: the book id from status/results.' },
+        book_ids: { type: 'array', items: { type: 'string' }, description: 'For set_status: several book ids to override in one call (the batch override the panel uses).' },
         history_id: { type: 'string', description: 'For load_history / delete_history: the id from the history list.' },
         reason: { type: 'string', description: 'For set_status: optional evidence/reason to record.' },
         note: { type: 'string', description: 'For set_note: the remark to store on that book (empty string clears it).' },
@@ -898,7 +921,7 @@ export function apply(ctx) {
         case 'results':
           return operations.results({ ...base, status: args.status, query: args.query, limit: args.limit })
         case 'set_status':
-          return operations.setStatus({ ...base, id: args.book_id, status: args.status, reason: args.reason })
+          return operations.setStatus({ ...base, id: args.book_id, ids: args.book_ids, status: args.status, reason: args.reason })
         case 'set_note':
           return operations.setNote({ ...base, id: args.book_id, note: args.note })
         case 'rules':

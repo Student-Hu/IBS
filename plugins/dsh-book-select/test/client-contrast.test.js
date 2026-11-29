@@ -42,7 +42,7 @@ test('[contrast] secondary cell lines use the muted metadata class', () => {
 
 test('[contrast] an empty verdict keeps a muted placeholder', () => {
   assert.ok(
-    clientSource.includes("item.reason === '' ? h('div', { className: 'bsx-meta' }, '—')"),
+    /item\.reason === ''\s*\?\s*h\('div', \{ className: 'bsx-meta' \}, '—'\)/.test(clientSource),
     'expected the empty verdict placeholder to stay muted',
   )
 })
