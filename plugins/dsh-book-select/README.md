@@ -4,14 +4,14 @@
 
 ## 安装
 
-前置条件：Node.js ≥ 20，DeepSeek Harness（DSH）≥ 0.2.0（`package.json` 的 `engines.dsh` 已声明；版本不匹配时 DSH 会拒绝安装，可用 `dsh plugin --profile <profile> allow-version dsh-book-select@0.1.9 --dsh-version <你的版本> --accept-risk` 放行）。插件本体零第三方运行时依赖，只需把本包装进你的 DSH profile。
+前置条件：Node.js ≥ 20，DeepSeek Harness（DSH）≥ 0.2.0（`package.json` 的 `engines.dsh` 已声明；版本不匹配时 DSH 会拒绝安装，可用 `dsh plugin --profile <profile> allow-version dsh-book-select@0.1.10 --dsh-version <你的版本> --accept-risk` 放行）。插件本体零第三方运行时依赖，只需把本包装进你的 DSH profile。
 
 **方式一：安装 tarball（推荐给别人）**
 
-下载 `dsh-book-select-0.1.9.tgz` 后：
+下载 `dsh-book-select-0.1.10.tgz` 后：
 
 ```bash
-dsh plugin --profile <你的 profile> add <绝对路径>/dsh-book-select-0.1.9.tgz
+dsh plugin --profile <你的 profile> add <绝对路径>/dsh-book-select-0.1.10.tgz
 ```
 
 也可以在 GUI 的「插件」面板里，把 tarball 的**绝对路径**填进安装框。DSH 会把它按 `pnpm add file:...` 装进 profile，自动把本包追加进 `dsh.profile.bundles` 并加载它的 `cordis.patch.yml`——不需要手改 profile 的 patch 文件。装完重启 DSH，浏览器硬刷新（Ctrl+Shift+R）。
@@ -113,6 +113,7 @@ locale/*.json       插件卡片标题与描述（中英）
 - **模型调用**：走 `ctx.llm.stream()`，模型取 `agentDefaultModel.currentSelection()`（即当前会话选的模型），判定 `temperature: 0`、`maxTokens: 16000`（推理模型的思考也吃这份预算，太小会整批空返回，此时会按 `/没有返回任何文本|JSON/` 判定为可恢复错误并自动对半拆批重试，最多 3 层）；限流（失败码 `RATE_LIMIT`）不拆批，而是退避后重试同一批，最多 3 次；问答 `temperature: 0.2`、`maxTokens: 2600`，并限制默认 400 字以内以免被截断。`lib/screening.js` 还会把每次调用推来的 usage 块与当前阶段（调用/解析/退避/拆批）通过 `onUsage` / `onStage` 回调报给 Host，Host 据此写出批次报告。
 - **给 Agent 的工具**：`book_select`，参数与 HTTP 接口一一对应（`action` 取 `status/import/sample/run/cancel/results/set_status/set_note/rules/history/load_history/delete_history/ask/reset`）。默认操作与侧边栏面板同一个清单（键 `workbench`），所以“帮我把这份书单筛一遍”这类话，Agent 直接调工具即可，界面上会看到同一份结果。
 - **状态放哪**：当前工作清单在 Host 进程内存里，按清单键（UI 固定 `workbench`）存。存档另存为 JSON 文件：每份清单一个文件，放在 `$DSH_HOME/book-select/history/<id>.json`（默认 `C:\Users\<你>\.dsh\book-select\history`），导入时写一次、每批判定后再写一次、人工改判与批注也写，最多保留 40 份。插件重载会丢掉内存里的当前清单，但历史存档还在，点「历史」载入即可继续。
+- **配色与可读性**：面板只使用主题自带的 `--dsw-alias-*` 令牌，次要文字一律取不透明的 `--dsw-alias-label-secondary`（不要用 `color-mix(..., transparent)` 混出半透明——那会把亮色主题下的对比度压到 3.6:1，达不到 WCAG AA 的 4.5:1）。「判定依据」是这一列的主要内容，用正文色 `--dsw-alias-label-primary` + 12px / 1.5 行高；责任者、来源、预筛提示等配角信息用次要色 + 11.5px。
 
 ## 已知边界
 

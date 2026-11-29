@@ -4,6 +4,7 @@
 
 版本说明：
 
+- **0.1.10**：表格可读性修复——「判定依据」改用正文色 + 12px / 1.5 行高（原先是 11px 的半透明灰，在亮色主题下对比度只有 3.6:1，达不到 WCAG AA）；表头、统计、分页、批次监控等次要文字一律改为不透明的次要色（≈5.8:1）；责任者 / 来源 / 预筛提示等配角信息保持次要色 11.5px。判定逻辑、数据、导出都没变。
 - **0.1.9**：默认并发从 3 路提到 **6 路**（界面「并发」下拉的初始值、工具 `book_select run` 的默认值同步）。1–6 仍可手动调；限流时的自动退避照旧。
 - **0.1.8**：新增**导出 Excel**——除 CSV 外多一个「导出 Excel」按钮，导出当前视图的真 `.xlsx` 文件（不是改名的 CSV）：表头加粗冻结、首行带筛选器、列宽按内容估算、价格等数字写成数值，可以直接排序筛选，也能再导入回来；内容与 CSV 完全一致。
 - **0.1.7**：导出按钮旁写明当前导出的是什么——状态标签 + 本数（带搜索词时再加命中说明），例如「导出 通过 5 本（搜索「教材」命中）」，不用猜。
@@ -18,16 +19,16 @@
 
 | 文件 | 用途 |
 | --- | --- |
-| `dsh-book-select-0.1.9.tgz` | npm 风格 tarball，**推荐**：装进去的是独立副本 |
-| `dsh-book-select-0.1.9-source.zip` | 源码，解压成目录后安装（装进去是链接依赖，改源码即时生效） |
+| `dsh-book-select-0.1.10.tgz` | npm 风格 tarball，**推荐**：装进去的是独立副本 |
+| `dsh-book-select-0.1.10-source.zip` | 源码，解压成目录后安装（装进去是链接依赖，改源码即时生效） |
 
 两个包的内容完全相同（`index.js` / `client.js` / `lib/*`（含 `lib/xlsx.js`）/ `cordis.patch.yml` / `locale/*` / `icon.svg` / `LICENSE` / `README.md` / `package.json`，共 14 个文件）。插件本体零第三方运行时依赖。
 
 校验（SHA-256）：
 
 ```
-870a27ba62ba8fd13c964ec902c2e23691e2bb651f1538b76857a76b138d8284  dsh-book-select-0.1.9.tgz
-ecd73c7cbb17abbdef66fe69766456c7ddc41ad66418d9052f2c95866a3e1d40  dsh-book-select-0.1.9-source.zip
+40623299a7b49732779c9bc6ada41b595170ff1ab1aa0b8626f9a029144cf5e5  dsh-book-select-0.1.10.tgz
+29f40c7d46fa1640367f1cf8760e823756b38331c8240f7beab8402548aaf400  dsh-book-select-0.1.10-source.zip
 ```
 
 Windows 下可核对：`Get-FileHash <文件> -Algorithm SHA256`。
@@ -41,7 +42,7 @@ Windows 下可核对：`Get-FileHash <文件> -Algorithm SHA256`。
 ## 安装 tarball
 
 ```bash
-dsh plugin --profile <你的 profile> add <绝对路径>/dsh-book-select-0.1.9.tgz
+dsh plugin --profile <你的 profile> add <绝对路径>/dsh-book-select-0.1.10.tgz
 ```
 
 或在 GUI「插件」面板里把 tarball 的**绝对路径**填进安装框（路径必须是绝对路径，相对路径会被拒绝）。
@@ -49,12 +50,12 @@ dsh plugin --profile <你的 profile> add <绝对路径>/dsh-book-select-0.1.9.t
 DSH 会执行 `pnpm add file:<绝对路径>`，并自动把本包追加进 profile 的 `dsh.profile.bundles`、加载它的 `cordis.patch.yml`——**不需要手改 profile 的 patch 文件**。若 DSH 版本低于 `engines.dsh` 声明的版本而被拒绝，可用：
 
 ```bash
-dsh plugin --profile <你的 profile> allow-version dsh-book-select@0.1.9 --dsh-version <你的 DSH 版本> --accept-risk
+dsh plugin --profile <你的 profile> allow-version dsh-book-select@0.1.10 --dsh-version <你的 DSH 版本> --accept-risk
 ```
 
 ## 安装源码目录
 
-解压 `dsh-book-select-0.1.9-source.zip` 得到 `dsh-book-select/` 目录，然后：
+解压 `dsh-book-select-0.1.10-source.zip` 得到 `dsh-book-select/` 目录，然后：
 
 ```bash
 dsh plugin --profile <你的 profile> add <绝对路径>/dsh-book-select

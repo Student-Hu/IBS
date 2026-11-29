@@ -304,7 +304,7 @@ window.__ModuleLoader__.load({
       .bsx-root {
         --bsx-layer-3: color-mix(in srgb, var(--dsw-alias-label-primary) 9%, transparent);
         --bsx-line-strong: color-mix(in srgb, var(--dsw-alias-label-secondary) 34%, transparent);
-        --bsx-faint: color-mix(in srgb, var(--dsw-alias-label-secondary) 78%, transparent);
+        --bsx-faint: var(--dsw-alias-label-secondary);
         --bsx-hover: color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent);
         --bsx-success-soft: color-mix(in srgb, var(--dsw-alias-state-success-primary) 15%, transparent);
         --bsx-warn-soft: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 16%, transparent);
@@ -372,7 +372,8 @@ window.__ModuleLoader__.load({
       .bsx-badge.rejected { background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 13%, transparent); color: var(--dsw-alias-state-error-primary); }
       .bsx-badge.review { background: var(--bsx-warn-soft); color: var(--bsx-warn-text); }
       .bsx-badge.failed { background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 13%, transparent); color: var(--dsw-alias-state-error-primary); border:1px dashed currentColor; }
-      .bsx-reason { color: var(--bsx-faint); font-size:11px; margin-top:2px; white-space:pre-wrap; word-break:break-word; }
+      .bsx-reason { color: var(--dsw-alias-label-primary); font-size:12px; line-height:1.5; margin-top:2px; white-space:pre-wrap; word-break:break-word; }
+      .bsx-meta { color: var(--dsw-alias-label-secondary); font-size:11.5px; line-height:1.45; margin-top:2px; white-space:pre-wrap; word-break:break-word; }
       .bsx-note { width:100%; min-height:30px; box-sizing:border-box; resize:vertical; border:1px solid transparent; border-radius:6px; background: transparent; color: var(--dsw-alias-label-primary); font:inherit; font-size:11.5px; line-height:1.45; padding:2px 4px; }
       .bsx-note:hover { border-color: var(--dsw-alias-border-l2); }
       .bsx-note:focus { outline:none; border-color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-bg-layer-2); }
@@ -1221,8 +1222,8 @@ window.__ModuleLoader__.load({
               title: open ? t('detailClose') : t('detailOpen'),
               onClick: () => toggleDetail(item.id),
             }, `${open ? '▾' : '▸'} ${item.title}`),
-            item.author === '' ? null : h('div', { className: 'bsx-reason' }, item.author),
-            item.hint === '' ? null : h('div', { className: 'bsx-reason' }, `${t('detailHint')} · ${item.hint}`),
+            item.author === '' ? null : h('div', { className: 'bsx-meta' }, item.author),
+            item.hint === '' ? null : h('div', { className: 'bsx-meta' }, `${t('detailHint')} · ${item.hint}`),
           ),
           h('td', { title: item.publisher }, h('div', { className: 'bsx-clamp one' }, item.publisher)),
           h('td', { style: { fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 11 } }, item.cls),
@@ -1231,10 +1232,10 @@ window.__ModuleLoader__.load({
           h('td', {}, item.pages === '' ? '—' : item.pages),
           h('td', {},
             h('span', { className: `bsx-badge ${item.status}` }, t(STATUS_LABEL[item.status] ?? 'statusPending')),
-            item.source === '' ? null : h('div', { className: 'bsx-reason' }, t(SOURCE_LABEL[item.source] ?? 'sourceAi')),
+            item.source === '' ? null : h('div', { className: 'bsx-meta' }, t(SOURCE_LABEL[item.source] ?? 'sourceAi')),
           ),
           h('td', {},
-            h('div', { className: 'bsx-reason' }, item.reason === '' ? '—' : item.reason),
+            item.reason === '' ? h('div', { className: 'bsx-meta' }, '—') : h('div', { className: 'bsx-reason' }, item.reason),
             h('select', {
               className: 'bsx-select',
               value: item.status,
