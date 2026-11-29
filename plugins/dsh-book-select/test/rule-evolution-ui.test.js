@@ -120,3 +120,16 @@ test('the candidate area filters by status', () => {
 test('filing the same proposal twice says it updated the old one', () => {
   assert.ok(/value\?\.updated === true \? t\('proposalUpdated'\) : t\('proposalFiled'\)/.test(source))
 })
+
+test('an empty candidate area explains which filter hides the proposals', () => {
+  assert.ok(/t\('proposalsFilteredEmpty', \{/.test(source))
+  assert.ok(/t\('proposalsShowAll'\)/.test(source))
+  assert.ok(/onClick: \(\) => setProposalFilter\('all'\)/.test(source))
+  assert.ok(/proposals\.length === 0/.test(source))
+})
+
+test('decided proposals stay visible instead of disappearing from the area', () => {
+  assert.ok(/setProposalFilter\(decision === 'accepted' \? 'accepted' : decision === 'rejected' \? 'rejected' : 'pending'\)/.test(source))
+  assert.ok(/filterAutoTuned\.current/.test(source))
+  assert.ok(/!list\.some\(\(entry\) => entry\.status === 'pending'\)/.test(source))
+})

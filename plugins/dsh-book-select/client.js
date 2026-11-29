@@ -167,6 +167,8 @@ window.__ModuleLoader__.load({
       proposalsTitle: '规则提案候选区',
       proposalsHint: '提案只作候选：规则集是仓库里的文件，要改由人改文件、提 commit。采纳后这里给出一段可照抄的补丁。',
       proposalsEmpty: '还没有提案。在书目页筛选出相关书目，点「记为规则问题」就能提一条。',
+      proposalsFilteredEmpty: '当前筛选「{filter}」下没有提案。已经采纳或驳回的提案，切到对应筛选就能看到。',
+      proposalsShowAll: '查看全部提案',
       proposalFile: '记为规则问题',
       proposalKindExcludeType: '新增排除类型',
       proposalKindLoosen: '放宽现有规则',
@@ -364,6 +366,8 @@ window.__ModuleLoader__.load({
       proposalsTitle: 'Rule proposals',
       proposalsHint: 'Proposals are candidates only: the rule set is a file in the repository, so a human edits the file and commits it. Accepting a proposal shows a patch to copy.',
       proposalsEmpty: 'No proposals yet. Filter the books in the data tab and press “File as rule issue”.',
+      proposalsFilteredEmpty: 'No proposals under the “{filter}” filter. Accepted and rejected proposals show up under their own filter.',
+      proposalsShowAll: 'Show all proposals',
       proposalFile: 'File as rule issue',
       proposalKindExcludeType: 'New exclusion type',
       proposalKindLoosen: 'Loosen an existing rule',
@@ -552,6 +556,7 @@ window.__ModuleLoader__.load({
       .bsx-proposal-filter { background: var(--dsw-alias-bg-layer-1); border:1px solid var(--dsw-alias-border-l2); border-radius:7px; padding:2px 9px; font-size:11px; color: var(--dsw-alias-label-secondary); cursor:pointer; }
       .bsx-proposal-filter:hover { color: var(--dsw-alias-label-primary); }
       .bsx-proposal-filter.active { color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-brand-primary); font-weight:500; }
+      .bsx-proposal-empty { display:flex; flex-direction:column; gap:6px; align-items:flex-start; padding:4px 0 2px; }
       .bsx-btn.danger { color: var(--dsw-alias-state-error-primary); border-color: var(--dsw-alias-state-error-primary); }
       .bsx-patch { margin:8px 0 0; padding:9px 11px; border-radius:8px; background: var(--dsw-alias-bg-layer-1); border:1px solid var(--dsw-alias-border-l1); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:11.5px; white-space:pre-wrap; word-break:break-word; max-height:260px; overflow:auto; }
       .bsx-form { display:flex; flex-direction:column; gap:8px; margin-top:8px; }
@@ -846,6 +851,8 @@ window.__ModuleLoader__.load({
       const [proposalFilter, setProposalFilter] = React.useState('pending')
       // The proposal whose withdraw button was armed and waits for a second click.
       const [proposalArmed, setProposalArmed] = React.useState('')
+      // Once the candidate area has been widened to "all" on its own, never do it again.
+      const filterAutoTuned = React.useRef(false)
       const [now, setNow] = React.useState(() => Date.now())
       const [, setLocaleRevision] = React.useState(0)
       const fileRef = React.useRef(null)
@@ -1128,7 +1135,14 @@ window.__ModuleLoader__.load({
       /** Re-read the filed rule proposals. */
       const refreshProposals = React.useCallback(async () => {
         const value = await call('proposals', {})
-        setProposals(Array.isArray(value?.proposals) ? value.proposals : [])
+        const list = Array.isArray(value?.proposals) ? value.proposals : []
+        setProposals(list)
+        // Nothing left to review: show the decided ones instead of an empty
+        // candidate area that reads like "your proposals are gone".
+        if (!filterAutoTuned.current && list.length > 0 && !list.some((entry) => entry.status === 'pending')) {
+          filterAutoTuned.current = true
+          setProposalFilter('all')
+        }
       }, [])
 
       /**
@@ -1184,6 +1198,8 @@ window.__ModuleLoader__.load({
         const value = await call('decideProposal', { sessionId, id, decision, comment: '' })
         setProposals(Array.isArray(value?.proposals) ? value.proposals : [])
         setProposalPatch(typeof value?.patch === 'string' ? value.patch : '')
+        // Follow the decision: the proposal stays on screen with its new state.
+        setProposalFilter(decision === 'accepted' ? 'accepted' : decision === 'rejected' ? 'rejected' : 'pending')
         setNotice(t('proposalDecided'))
       })
 
@@ -1965,7 +1981,18 @@ window.__ModuleLoader__.load({
               }, `${t(filter.label)} ${proposals.filter((entry) => filter.id === 'all' || entry.status === filter.id).length}`)),
             ),
             visibleProposals.length === 0
-              ? h('div', { className: 'bsx-hint' }, t('proposalsEmpty'))
+              ? (proposals.length === 0
+                ? h('div', { className: 'bsx-hint' }, t('proposalsEmpty'))
+                : h('div', { className: 'bsx-proposal-empty' },
+                  h('div', { className: 'bsx-hint' }, t('proposalsFilteredEmpty', {
+                    filter: t((PROPOSAL_FILTERS.find((entry) => entry.id === proposalFilter) ?? PROPOSAL_FILTERS[0]).label),
+                  })),
+                  h('button', {
+                    type: 'button',
+                    className: 'bsx-link',
+                    onClick: () => setProposalFilter('all'),
+                  }, t('proposalsShowAll')),
+                ))
               : h('div', {}, ...visibleProposals.map((proposal) => {
                 const details = Array.isArray(proposal.evidence?.details) ? proposal.evidence.details : []
                 const titles = Array.isArray(proposal.evidence?.titles) ? proposal.evidence.titles : []

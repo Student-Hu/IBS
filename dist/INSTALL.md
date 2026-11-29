@@ -4,6 +4,11 @@
 
 版本说明：
 
+- **0.1.17**：修「采纳后提案不见了」——
+  - 提案**本来就没丢**（仍在 `$DSH_HOME/book-select/proposals.json`），只是候选区默认只显示「待审阅」，采纳后它被挪到「已采纳」就看不见了。
+  - 现在采纳/驳回后会自动把筛选切到对应状态，提案留在屏幕上并显示新状态。
+  - 打开选书时若一条待审阅都没有，候选区会自动切到「全部」。
+  - 某个筛选下确实没有提案时，会写明「当前筛选下没有提案」并给一个「查看全部提案」按钮，不再显示成「还没有提案」。
 - **0.1.16**：去掉「人工反馈」统计区——
   - 「规则说明」页不再有「人工反馈」那张卡（模型判通过多少本、否决率、被排除最多的规则、出版社/分类号画像）——规则怎么改只走**规则提案候选区**一条路。
   - 每本书的**改判留痕还在**（状态轨迹、模型原来的判定与理由），写进历史存档，事后仍可查证「这书当初是谁判的、后来谁改的」。
@@ -48,16 +53,16 @@
 
 | 文件 | 用途 |
 | --- | --- |
-| `dsh-book-select-0.1.16.tgz` | npm 风格 tarball，**推荐**：装进去的是独立副本 |
-| `dsh-book-select-0.1.16-source.zip` | 源码，解压成目录后安装（装进去是链接依赖，改源码即时生效） |
+| `dsh-book-select-0.1.17.tgz` | npm 风格 tarball，**推荐**：装进去的是独立副本 |
+| `dsh-book-select-0.1.17-source.zip` | 源码，解压成目录后安装（装进去是链接依赖，改源码即时生效） |
 
 两个包的内容完全相同（`index.js` / `client.js` / `lib/*`（含 `lib/xlsx.js`、`lib/ruleset.js`）/ `rules/rule-set.json`（规则集）/ `cordis.patch.yml` / `locale/*` / `icon.svg` / `LICENSE` / `README.md` / `package.json`，共 16 个文件）。插件本体零第三方运行时依赖。
 
 校验（SHA-256）：
 
 ```
-c67381f595b5738e53a158b78cef26de18d8cb61cd3f766139e84fca37b663af  dsh-book-select-0.1.16.tgz
-30043059deb5f38c2ee8af408e7d369b76b1abcd74170c7029b991d969f63a43  dsh-book-select-0.1.16-source.zip
+1a28aa19e0a16dc7bdab375a9ac14d7cf932289604fafc021d33253b3bf8ea83  dsh-book-select-0.1.17.tgz
+2c72aba30eb67e7bb0590ce0b6f84daec256260de8845ad11d5a98f9a5b7d8cf  dsh-book-select-0.1.17-source.zip
 ```
 
 Windows 下可核对：`Get-FileHash <文件> -Algorithm SHA256`。
@@ -71,7 +76,7 @@ Windows 下可核对：`Get-FileHash <文件> -Algorithm SHA256`。
 ## 安装 tarball
 
 ```bash
-dsh plugin --profile <你的 profile> add <绝对路径>/dsh-book-select-0.1.16.tgz
+dsh plugin --profile <你的 profile> add <绝对路径>/dsh-book-select-0.1.17.tgz
 ```
 
 或在 GUI「插件」面板里把 tarball 的**绝对路径**填进安装框（路径必须是绝对路径，相对路径会被拒绝）。
@@ -79,12 +84,12 @@ dsh plugin --profile <你的 profile> add <绝对路径>/dsh-book-select-0.1.16.
 DSH 会执行 `pnpm add file:<绝对路径>`，并自动把本包追加进 profile 的 `dsh.profile.bundles`、加载它的 `cordis.patch.yml`——**不需要手改 profile 的 patch 文件**。若 DSH 版本低于 `engines.dsh` 声明的版本而被拒绝，可用：
 
 ```bash
-dsh plugin --profile <你的 profile> allow-version dsh-book-select@0.1.16 --dsh-version <你的 DSH 版本> --accept-risk
+dsh plugin --profile <你的 profile> allow-version dsh-book-select@0.1.17 --dsh-version <你的 DSH 版本> --accept-risk
 ```
 
 ## 安装源码目录
 
-解压 `dsh-book-select-0.1.16-source.zip` 得到 `dsh-book-select/` 目录，然后：
+解压 `dsh-book-select-0.1.17-source.zip` 得到 `dsh-book-select/` 目录，然后：
 
 ```bash
 dsh plugin --profile <你的 profile> add <绝对路径>/dsh-book-select

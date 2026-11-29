@@ -4,14 +4,14 @@
 
 ## 安装
 
-前置条件：Node.js ≥ 20，DeepSeek Harness（DSH）≥ 0.2.0（`package.json` 的 `engines.dsh` 已声明；版本不匹配时 DSH 会拒绝安装，可用 `dsh plugin --profile <profile> allow-version dsh-book-select@0.1.16 --dsh-version <你的版本> --accept-risk` 放行）。插件本体零第三方运行时依赖，只需把本包装进你的 DSH profile。
+前置条件：Node.js ≥ 20，DeepSeek Harness（DSH）≥ 0.2.0（`package.json` 的 `engines.dsh` 已声明；版本不匹配时 DSH 会拒绝安装，可用 `dsh plugin --profile <profile> allow-version dsh-book-select@0.1.17 --dsh-version <你的版本> --accept-risk` 放行）。插件本体零第三方运行时依赖，只需把本包装进你的 DSH profile。
 
 **方式一：安装 tarball（推荐给别人）**
 
-下载 `dsh-book-select-0.1.16.tgz` 后：
+下载 `dsh-book-select-0.1.17.tgz` 后：
 
 ```bash
-dsh plugin --profile <你的 profile> add <绝对路径>/dsh-book-select-0.1.16.tgz
+dsh plugin --profile <你的 profile> add <绝对路径>/dsh-book-select-0.1.17.tgz
 ```
 
 也可以在 GUI 的「插件」面板里，把 tarball 的**绝对路径**填进安装框。DSH 会把它按 `pnpm add file:...` 装进 profile，自动把本包追加进 `dsh.profile.bundles` 并加载它的 `cordis.patch.yml`——不需要手改 profile 的 patch 文件。装完重启 DSH，浏览器硬刷新（Ctrl+Shift+R）。
@@ -138,6 +138,8 @@ token 数字来自模型调用返回的 usage 块（DSH 的 llm 流在 `finish` 
 > 0.1.13 之前提交的提案，证据是「当时筛选出来的全部书」，候选区会标出来（建议驳回后按新方式重提）；书名本身带《》的不会再被套第二层《》。
 
 **同一条想法只会有一条提案**：再提一次**类型和正文都一样**的提案，插件会**更新原来那条待审阅的提案**（换掉证据、补上时间），而不是新开一条——候选区里也就不会出现「同一个问题提了三遍」。候选区顶部按状态筛选（待审阅 / 已采纳 / 已驳回 / 全部），驳回或采纳过的提案默认不再挡在待审阅列表里；点提案上的「撤回」可以把自己提的那条删掉（要再点一次确认）。
+
+> **采纳之后提案还在**：它只是从「待审阅」挪到了「已采纳」，不会消失——插件会在采纳后自动把筛选切到对应状态，让你看见它现在的样子。如果某个筛选下确实没有提案，候选区会写明「当前筛选下没有提案」并给一个「查看全部提案」的按钮，而不是让你以为提案丢了。
 
 **插件永远不会直接改线上规则**：采纳只是生成一段 markdown 补丁（该往 `rules/rule-set.json` 加哪一条、改什么），由人手动提交进仓库、提版本。提案文件在 `$DSH_HOME/book-select/proposals.json`。
 
