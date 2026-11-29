@@ -1,6 +1,6 @@
 {
   "name": "dsh-book-select",
-  "version": "0.1.18",
+  "version": "0.1.19",
   "type": "module",
   "description": "Book selection workbench for an academic library: hard-rule prefilter plus LLM screening, with a Q&A panel about the selection design.",
   "license": "MIT",
@@ -27,6 +27,9 @@
     "client.js",
     "lib/rules.js",
     "lib/ruleset.js",
+    "lib/localrules.js",
+    "lib/ruleplan.js",
+    "lib/ruleanalysis.js",
     "lib/parse.js",
     "lib/screening.js",
     "lib/scheduler.js",

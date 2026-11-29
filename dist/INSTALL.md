@@ -4,6 +4,13 @@
 
 版本说明：
 
+- **0.1.19**：规则集变成**两层**，提案可以让模型出方案、你确认后落盘——
+  - **基线**（`rules/rule-set.json`，随包发布）保持只读；你的改动落在本机 `$DSH_HOME/book-select/local-rules.json`，**只影响这台机器**，不影响别人。
+  - 提案被采纳后，候选区里出现「让模型给出修改方案」按钮：模型拿到提案正文、证据书（书名 + 判定依据 + 状态）、出版社画像和当前生效规则集，给出改法（只允许四种：新增内容排除规则 / 改页数·价格·影印词阈值 / 把出版社加进 I 类白名单 / 改写某一类分类号规则；不合规的逐条驳回并说明原因）。
+  - 方案先以**差异**呈现（改哪条、从什么变成什么、影响面），**你点「确认应用」才会写盘**；写盘前自动备份上一版，可「回滚上一版」，基线升级后可「用新基线重建」。
+  - 写盘**不自动重判**，下次点「开始 AI 判定」时「待判定」的书才用新规则重判。
+  - 写盘类操作（应用 / 回滚 / 重建）**只在界面上**，不进 Agent 工具：Agent 可以读本地规则、可以请模型出方案，但不能替你改文件。
+  - 判定口径本身没变（基线规则的渲染结果逐字节相同），只是多了一层可回滚的本机覆盖。
 - **0.1.18**：修「候选区全是 0」——
   - 浏览器请求的接口名是 `proposals`，宿主注册的是 `listProposals`，接口 404，提案从来没被读进来（提完提案后能看到，是因为那次响应里带回了整份列表）。
   - 现在浏览器请求 `listProposals`，一进页面就把提案读出来；计数、筛选、采纳状态都正常。
@@ -57,16 +64,16 @@
 
 | 文件 | 用途 |
 | --- | --- |
-| `dsh-book-select-0.1.18.tgz` | npm 风格 tarball，**推荐**：装进去的是独立副本 |
-| `dsh-book-select-0.1.18-source.zip` | 源码，解压成目录后安装（装进去是链接依赖，改源码即时生效） |
+| `dsh-book-select-0.1.19.tgz` | npm 风格 tarball，**推荐**：装进去的是独立副本 |
+| `dsh-book-select-0.1.19-source.zip` | 源码，解压成目录后安装（装进去是链接依赖，改源码即时生效） |
 
-两个包的内容完全相同（`index.js` / `client.js` / `lib/*`（含 `lib/xlsx.js`、`lib/ruleset.js`）/ `rules/rule-set.json`（规则集）/ `cordis.patch.yml` / `locale/*` / `icon.svg` / `LICENSE` / `README.md` / `package.json`，共 16 个文件）。插件本体零第三方运行时依赖。
+两个包的内容完全相同（`index.js` / `client.js` / `lib/*`（含 `lib/xlsx.js`、`lib/ruleset.js`、`lib/localrules.js`、`lib/ruleplan.js`、`lib/ruleanalysis.js`）/ `rules/rule-set.json`（规则集基线）/ `cordis.patch.yml` / `locale/*` / `icon.svg` / `LICENSE` / `README.md` / `package.json`，共 19 个文件）。插件本体零第三方运行时依赖。
 
 校验（SHA-256）：
 
 ```
-e99d7c83856a10f387a5e6f12aeea32fca362fa685470b62c1647691e76dbd47  dsh-book-select-0.1.18.tgz
-aa2cf550d7996574a2b5f09278a39b05bfdf7ed1cb223a8979e2380dc79336e3  dsh-book-select-0.1.18-source.zip
+1d8ac623bc58a8ba70b0c69d5767be557b74dd00e47295af7b77e5a198005644  dsh-book-select-0.1.19.tgz
+fa6280ed6dc4a5b6acce047e3621ec7ddfae7df78d9f49b9074d95062e6ba55f  dsh-book-select-0.1.19-source.zip
 ```
 
 Windows 下可核对：`Get-FileHash <文件> -Algorithm SHA256`。
@@ -80,7 +87,7 @@ Windows 下可核对：`Get-FileHash <文件> -Algorithm SHA256`。
 ## 安装 tarball
 
 ```bash
-dsh plugin --profile <你的 profile> add <绝对路径>/dsh-book-select-0.1.18.tgz
+dsh plugin --profile <你的 profile> add <绝对路径>/dsh-book-select-0.1.19.tgz
 ```
 
 或在 GUI「插件」面板里把 tarball 的**绝对路径**填进安装框（路径必须是绝对路径，相对路径会被拒绝）。
@@ -88,12 +95,12 @@ dsh plugin --profile <你的 profile> add <绝对路径>/dsh-book-select-0.1.18.
 DSH 会执行 `pnpm add file:<绝对路径>`，并自动把本包追加进 profile 的 `dsh.profile.bundles`、加载它的 `cordis.patch.yml`——**不需要手改 profile 的 patch 文件**。若 DSH 版本低于 `engines.dsh` 声明的版本而被拒绝，可用：
 
 ```bash
-dsh plugin --profile <你的 profile> allow-version dsh-book-select@0.1.18 --dsh-version <你的 DSH 版本> --accept-risk
+dsh plugin --profile <你的 profile> allow-version dsh-book-select@0.1.19 --dsh-version <你的 DSH 版本> --accept-risk
 ```
 
 ## 安装源码目录
 
-解压 `dsh-book-select-0.1.18-source.zip` 得到 `dsh-book-select/` 目录，然后：
+解压 `dsh-book-select-0.1.19-source.zip` 得到 `dsh-book-select/` 目录，然后：
 
 ```bash
 dsh plugin --profile <你的 profile> add <绝对路径>/dsh-book-select
@@ -116,7 +123,8 @@ dsh plugin --profile <你的 profile> add github:<账号>/<仓库>
 7. 导出按当前视图来：顶部状态标签选「全部」就导出全部、选「通过」就导出通过的、选「失败」就导出失败的；搜索框命中的也一起导出。按钮旁写着这次导出的是什么，例如「导出 通过 5 本（搜索「教材」命中）」。
 8. 要 Excel 就点「导出 Excel」：拿到的是真 `.xlsx`（表头加粗冻结、首行筛选器、数字是数值），可直接在 Excel 里排序筛选，也能再导入插件；内容与「导出 CSV」一致。
 9. 要批量处理：工具条上的「批量改判」作用于当前筛选出来的那批书（状态标签 + 搜索框决定），选个目标状态一次改完；表头的书名 / 出版社 / 分类号 / 出版年 / 价格 / 页码 / 状态可点排序，再点一次换方向；「判定依据」在表格里只占两行，展开那一行看全文。
-10. 要沉淀规则：「规则说明」页能看到当前规则集版本、每条规则的命中数。看着不对劲的书先筛出来，在书目表最左边的「证据」列**勾上**（表头可「本页全选」），点工具条「记为规则问题」提交一条带证据的提案——插件不会直接改线上规则，审阅采纳后给你一段 markdown 补丁，手动提交进仓库即可。同一条想法再提一次只会更新原来那条待审阅的提案；候选区顶部可按状态筛选，每条提案上有「撤回」可以删掉。
+10. 要沉淀规则：「规则说明」页能看到当前规则集版本、每条规则的命中数。看着不对劲的书先筛出来，在书目表最左边的「证据」列**勾上**（表头可「本页全选」），点工具条「记为规则问题」提交一条带证据的提案。同一条想法再提一次只会更新原来那条待审阅的提案；候选区顶部可按状态筛选，每条提案上有「撤回」可以删掉。
+11. 想在本机改规则（不动仓库）：提案被**采纳**后，候选区那条下面有「让模型给出修改方案」——模型给出改法（只允许四种改动），你看过差异再点「确认应用」，改动就写进 `$DSH_HOME/book-select/local-rules.json`（写前自动备份上一版，可回滚；基线升级后可重建）。仓库里的规则集保持只读，同事不受影响。写盘不会自动重判，下次点「开始 AI 判定」时「待判定」的书才用新规则判。
 
 ## 卸载 / 换装
 
