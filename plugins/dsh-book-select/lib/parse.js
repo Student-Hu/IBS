@@ -13,6 +13,18 @@
 
 import { inflateRawSync } from 'node:zlib'
 import { prefilterBooks } from './rules.js'
+import { loadRuleSet } from './ruleset.js'
+
+/**
+ * The rule set used by the hard prefilter. Loaded once per process; the file
+ * ships with the package, so this only fails when the package is broken.
+ * @returns {object} the active rule set.
+ */
+let cachedRuleSet = null
+function ruleSetOf() {
+  if (cachedRuleSet === null) cachedRuleSet = loadRuleSet()
+  return cachedRuleSet
+}
 
 /** Header aliases, matched after {@link normalizeHeader}. */
 const HEADER_ALIASES = {
@@ -468,9 +480,10 @@ export function parseWorkbook({ base64, filename = '' }) {
 /**
  * Import an arbitrary payload into normalised books and run the hard prefilter.
  * @param {{text?: string, base64?: string, filename?: string}} input - paste or upload.
+ * @param {{ruleSet?: object}} [options] - the active rule set; defaults to the one on disk.
  * @returns {{books: object[], stats: object, note: string}}
  */
-export function importBooks(input) {
+export function importBooks(input, options = {}) {
   const parsed = input.base64 !== undefined && input.base64 !== ''
     ? parseWorkbook({ base64: input.base64, filename: input.filename ?? '' })
     : parseTableText(input.text ?? '')
@@ -478,7 +491,7 @@ export function importBooks(input) {
     throw new Error('没有解析到任何图书：请确认第一行是表头（书名、出版社、分类号等），或按“序号,书名,价格…”的顺序排列。')
   }
   const books = parsed.books.map((book) => ({ ...book }))
-  const { rejected, needsAI } = prefilterBooks(books)
+  const { rejected, needsAI } = prefilterBooks(books, options.ruleSet ?? ruleSetOf())
   return {
     books,
     note: parsed.note,

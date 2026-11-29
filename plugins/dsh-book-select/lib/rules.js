@@ -11,7 +11,14 @@
  * historical rejection reasons.
  */
 
-/** I-class publishers whose literature titles survive the hard prefilter. */
+/**
+ * I-class publishers whose literature titles survive the hard prefilter.
+ *
+ * The upstream workflow shipped two publishers inside one string
+ * (`'青岛出版社、新世界出版社'`), so an exact lookup never matched them and
+ * every title from those two houses was rejected by 规则二-2. They are listed
+ * separately here and in the rule set.
+ */
 export const I_CLASS_WHITELIST = [
   '人民文学出版社',
   '作家出版社',
@@ -19,7 +26,8 @@ export const I_CLASS_WHITELIST = [
   '广西师范大学出版社',
   '百花文艺出版社',
   '新星出版社',
-  '青岛出版社、新世界出版社',
+  '青岛出版社',
+  '新世界出版社',
   '北京联合出版公司',
   '江苏凤凰文艺出版社',
   '长江出版社',
@@ -213,20 +221,70 @@ H类：删除法语、德语、西班牙语、俄语等外语图书; 只保留�
 
 每本输入图书必须且只能出现在 passed、rejected、review 三个数组中的一个。`
 
+/** Header of the class-rule block inside {@link AI_RULES}. */
+export const CLASS_HEADER = '三、按分类号的内容判断规则'
+/** Header of the content-rule block inside {@link AI_RULES}. */
+export const CONTENT_HEADER = '四、内容排除规则（大模型语义精准判断·满足任意一条即排除）'
+/** Header of the block that explains how to use the prefilter hints. */
+export const TAIL_HEADER = '五、关于"预筛提示"字段'
+
+/**
+ * The class rules exactly as the prompt spells them out. The constants above
+ * carry the display wording; the prompt wording (punctuation included) is what
+ * the model actually reads, so the rule set stores this one.
+ */
+export const CLASS_RULE_TEXTS = AI_RULES
+  .slice(AI_RULES.indexOf(CLASS_HEADER) + CLASS_HEADER.length + 2, AI_RULES.indexOf(CONTENT_HEADER) - 2)
+  .split('\n')
+  .map((line) => /^([A-Z])类：(.*)$/.exec(line))
+  .filter(Boolean)
+  .map((match) => ({ code: match[1], text: match[2] }))
+
+/** The content-exclusion rules exactly as the prompt spells them out. */
+export const CONTENT_RULE_TEXTS = AI_RULES
+  .slice(
+    AI_RULES.indexOf(CONTENT_HEADER) + CONTENT_HEADER.length + 2,
+    AI_RULES.indexOf(TAIL_HEADER) - 2,
+  )
+  .split('\n')
+  .map((line) => /^(\d+)\.\s(.*)$/.exec(line))
+  .filter(Boolean)
+  .map((match) => ({ n: Number(match[1]), text: match[2] }))
+
+/**
+ * The built-in rule set: the same rules {@link AI_RULES} describes, in the
+ * shape `rules/rule-set.json` uses. It is the fallback whenever the rule-set
+ * file cannot be read, and the reference the file is checked against.
+ */
+export const SEED_RULE_SET = {
+  version: 0,
+  updatedAt: '内置规则',
+  author: 'built-in',
+  note: '内置规则（lib/rules.js）。仓库里的 rules/rule-set.json 不可读时回退到这一份。',
+  changes: [],
+  params: { minPages: 20, maxPrice: 500, reprintWords: ['影印'] },
+  whitelist: I_CLASS_WHITELIST,
+  keywords: BANNED_KEYWORDS,
+  classRules: CLASS_RULE_TEXTS,
+  contentRules: CONTENT_RULE_TEXTS,
+}
+
 /**
  * Page-count predicate of the workflow: only a "<N>页" string is judged, and
  * anything else (missing field, free text, ranges) passes.
  * @param {unknown} pageStr - raw pagination field.
+ * @param {object} [ruleSet] - active rule set; defaults to the built-in one.
  * @returns {boolean} false only when the field is a "<N>页" string with N ≤ 20.
  */
-export function isPagesGreaterThan20(pageStr) {
+export function isPagesGreaterThan20(pageStr, ruleSet = SEED_RULE_SET) {
+  const minPages = Number(ruleSet?.params?.minPages ?? SEED_RULE_SET.params.minPages)
   if (!pageStr || typeof pageStr !== 'string') return true
   const trimmed = pageStr.trim()
   if (!trimmed.endsWith('页')) return true
   const numWithComma = trimmed.slice(0, -1).replace(/[^0-9,]/g, '')
   if (numWithComma.length === 0) return true
   const pages = parseInt(numWithComma.replace(/,/g, ''), 10)
-  return !Number.isNaN(pages) && pages > 20
+  return !Number.isNaN(pages) && pages > minPages
 }
 
 /**
@@ -234,11 +292,13 @@ export function isPagesGreaterThan20(pageStr) {
  * a blurb can mention 日本 as a case study, or say it rejects 心灵鸡汤. The hit
  * is passed to the model as a hint so it judges the content, not the word.
  * @param {object} book - normalized book.
+ * @param {object} [ruleSet] - active rule set; defaults to the built-in one.
  * @returns {string} human readable hint, '' when nothing matched.
  */
-export function keywordHintOf(book) {
+export function keywordHintOf(book, ruleSet = SEED_RULE_SET) {
+  const keywords = ruleSet?.keywords ?? SEED_RULE_SET.keywords
   const haystack = String(book.title || '') + String(book.summary || '')
-  const hits = BANNED_KEYWORDS.filter((keyword) => haystack.includes(keyword))
+  const hits = keywords.filter((keyword) => haystack.includes(keyword))
   if (hits.length === 0) return ''
   return `书名或内容简介出现敏感词：${hits.slice(0, 6).join('、')}`
 }
@@ -248,14 +308,22 @@ export function keywordHintOf(book) {
  * are used, so the outcome is reproducible; wording-based decisions belong to
  * the model.
  * @param {object} book - normalized book (`价格/出版社/分类号/版次/页码`).
+ * @param {object} [ruleSet] - active rule set; defaults to the built-in one.
  * @returns {string|null} rejection reason, or null when the book needs the model.
  */
-export function prefilterBook(book) {
-  if (!isPagesGreaterThan20(book.pages)) return '图书页码小于20'
-  if (book.price > 500) return '规则二-1：图书定价>500元'
-  if (String(book.edition || '').includes('影印')) return '规则二-3：版次为影印版/影印本'
+export function prefilterBook(book, ruleSet = SEED_RULE_SET) {
+  const params = ruleSet?.params ?? SEED_RULE_SET.params
+  const minPages = Number(params.minPages ?? SEED_RULE_SET.params.minPages)
+  const maxPrice = Number(params.maxPrice ?? SEED_RULE_SET.params.maxPrice)
+  const reprintWords = params.reprintWords ?? SEED_RULE_SET.params.reprintWords
+  const whitelist = ruleSet?.whitelist ?? SEED_RULE_SET.whitelist
+  if (!isPagesGreaterThan20(book.pages, ruleSet)) return `图书页码小于${minPages}`
+  if (book.price > maxPrice) return `规则二-1：图书定价>${maxPrice}元`
+  if (reprintWords.some((word) => String(book.edition || '').includes(word))) {
+    return '规则二-3：版次为影印版/影印本'
+  }
   const cls = String(book.cls || '')
-  if (cls.startsWith('I') && !I_CLASS_WHITELIST.includes(book.publisher)) {
+  if (cls.startsWith('I') && !whitelist.includes(book.publisher)) {
     return '规则二-2：I类分类号且出版社不在白名单'
   }
   return null
@@ -265,15 +333,16 @@ export function prefilterBook(book) {
  * Split a book list into the rule-rejected tail and the model-bound head, and
  * attach the keyword hint every model-bound book may carry.
  * @param {object[]} books - normalized books; mutated in place with status/reason/hint.
+ * @param {object} [ruleSet] - active rule set; defaults to the built-in one.
  * @returns {{rejected: object[], needsAI: object[]}}
  */
-export function prefilterBooks(books) {
+export function prefilterBooks(books, ruleSet = SEED_RULE_SET) {
   const rejected = []
   const needsAI = []
   for (const book of books) {
-    const hint = keywordHintOf(book)
+    const hint = keywordHintOf(book, ruleSet)
     book.hint = hint
-    const reason = prefilterBook(book)
+    const reason = prefilterBook(book, ruleSet)
     if (reason === null) {
       book.status = 'pending'
       book.reason = ''
@@ -289,13 +358,18 @@ export function prefilterBooks(books) {
   return { rejected, needsAI }
 }
 
-/** Count how many books each prefilter rule would reject (for the rules panel). */
-export function countPrefilterHits(books) {
+/**
+ * Count how many books each prefilter rule would reject (for the rules panel).
+ * @param {object[]} books - normalized books.
+ * @param {object} [ruleSet] - active rule set; defaults to the built-in one.
+ * @returns {{pages:number,price:number,reprint:number,literature:number,keyword:number}}
+ */
+export function countPrefilterHits(books, ruleSet = SEED_RULE_SET) {
   const counts = { pages: 0, price: 0, reprint: 0, literature: 0, keyword: 0 }
   for (const book of books) {
-    const reason = prefilterBook(book)
+    const reason = prefilterBook(book, ruleSet)
     if (reason === null) {
-      if (keywordHintOf(book) !== '') counts.keyword++
+      if (keywordHintOf(book, ruleSet) !== '') counts.keyword++
       continue
     }
     if (reason.startsWith('图书页码')) counts.pages++

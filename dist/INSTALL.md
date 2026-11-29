@@ -4,6 +4,11 @@
 
 版本说明：
 
+- **0.1.12**：规则变成**数据文件 + 可留痕 + 有候选区**——
+  - **规则集数据化**：阈值、白名单、关键词、九类分类号规则、内容排除规则全部搬进 `rules/rule-set.json`（随包发布、跟着仓库走）；`lib/ruleset.js` 负责读取并渲染成给模型的提示词。文件缺失时自动回退到内置种子规则，插件照常能跑。内置种子渲染出的提示词与旧版**逐字节相同**，所以判定口径没有变化。
+  - **判定留痕**：每本书带状态轨迹（从什么状态到什么状态、来源、理由），人工改判还会保留模型原来的判定；「规则说明」页新增**人工反馈**区：模型判通过多少本、人工复核多少本、其中否决多少本、否决率、被排除最多的规则、人工否决书的出版社 / 分类号画像。
+  - **规则提案候选区**：书目表里点「记为规则问题」可以把当前筛选出来的书作为**证据**提交一条提案（新增排除规则 / 放宽某条 / 调阈值 / 优先某类）；插件**不会直接改线上规则**，审阅采纳后只生成一段 markdown 补丁，由人手动提交进仓库并升规则集版本号。提案存在 `$DSH_HOME/book-select/proposals.json`。
+  - 规则集版本号与来源会写进判定记录与历史存档，事后能说清「这批书是按哪一版规则判的」。
 - **0.1.11**：表格按「省人工」重做一批——
   - **批量改判**：工具条上的「批量改判」按钮，作用范围就是当前筛选出来的那批书，选个目标状态一次改完（一次请求，不是逐本点下拉框）；改判只动状态、不动批注。
   - **列排序**：书名 / 出版社 / 分类号 / 出版年 / 价格 / 页码 / 状态都能点表头排序，再点一次切换升降序；默认保持导入原序，导出顺序跟随排序。
@@ -25,16 +30,16 @@
 
 | 文件 | 用途 |
 | --- | --- |
-| `dsh-book-select-0.1.11.tgz` | npm 风格 tarball，**推荐**：装进去的是独立副本 |
-| `dsh-book-select-0.1.11-source.zip` | 源码，解压成目录后安装（装进去是链接依赖，改源码即时生效） |
+| `dsh-book-select-0.1.12.tgz` | npm 风格 tarball，**推荐**：装进去的是独立副本 |
+| `dsh-book-select-0.1.12-source.zip` | 源码，解压成目录后安装（装进去是链接依赖，改源码即时生效） |
 
-两个包的内容完全相同（`index.js` / `client.js` / `lib/*`（含 `lib/xlsx.js`）/ `cordis.patch.yml` / `locale/*` / `icon.svg` / `LICENSE` / `README.md` / `package.json`，共 14 个文件）。插件本体零第三方运行时依赖。
+两个包的内容完全相同（`index.js` / `client.js` / `lib/*`（含 `lib/xlsx.js`、`lib/ruleset.js`）/ `rules/rule-set.json`（规则集）/ `cordis.patch.yml` / `locale/*` / `icon.svg` / `LICENSE` / `README.md` / `package.json`，共 16 个文件）。插件本体零第三方运行时依赖。
 
 校验（SHA-256）：
 
 ```
-a185f5d564d52e2d7d9158da260b1ca7cb56694f1a5eef935e48f339e9593b45  dsh-book-select-0.1.11.tgz
-eef01a04d343406b4f9c4840b37b25e027bb736fa37d3042357b4f15d2549966  dsh-book-select-0.1.11-source.zip
+4c1f60b46890af9252cf9091cefe4aa8e5662ec8412672fd5117d6a6024b81fc  dsh-book-select-0.1.12.tgz
+16fde60bb216d70e77131a7b57d3b4c76a33e051117bcae4a8672899cf2213a8  dsh-book-select-0.1.12-source.zip
 ```
 
 Windows 下可核对：`Get-FileHash <文件> -Algorithm SHA256`。
@@ -48,7 +53,7 @@ Windows 下可核对：`Get-FileHash <文件> -Algorithm SHA256`。
 ## 安装 tarball
 
 ```bash
-dsh plugin --profile <你的 profile> add <绝对路径>/dsh-book-select-0.1.11.tgz
+dsh plugin --profile <你的 profile> add <绝对路径>/dsh-book-select-0.1.12.tgz
 ```
 
 或在 GUI「插件」面板里把 tarball 的**绝对路径**填进安装框（路径必须是绝对路径，相对路径会被拒绝）。
@@ -56,12 +61,12 @@ dsh plugin --profile <你的 profile> add <绝对路径>/dsh-book-select-0.1.11.
 DSH 会执行 `pnpm add file:<绝对路径>`，并自动把本包追加进 profile 的 `dsh.profile.bundles`、加载它的 `cordis.patch.yml`——**不需要手改 profile 的 patch 文件**。若 DSH 版本低于 `engines.dsh` 声明的版本而被拒绝，可用：
 
 ```bash
-dsh plugin --profile <你的 profile> allow-version dsh-book-select@0.1.11 --dsh-version <你的 DSH 版本> --accept-risk
+dsh plugin --profile <你的 profile> allow-version dsh-book-select@0.1.12 --dsh-version <你的 DSH 版本> --accept-risk
 ```
 
 ## 安装源码目录
 
-解压 `dsh-book-select-0.1.11-source.zip` 得到 `dsh-book-select/` 目录，然后：
+解压 `dsh-book-select-0.1.12-source.zip` 得到 `dsh-book-select/` 目录，然后：
 
 ```bash
 dsh plugin --profile <你的 profile> add <绝对路径>/dsh-book-select
@@ -84,6 +89,7 @@ dsh plugin --profile <你的 profile> add github:<账号>/<仓库>
 7. 导出按当前视图来：顶部状态标签选「全部」就导出全部、选「通过」就导出通过的、选「失败」就导出失败的；搜索框命中的也一起导出。按钮旁写着这次导出的是什么，例如「导出 通过 5 本（搜索「教材」命中）」。
 8. 要 Excel 就点「导出 Excel」：拿到的是真 `.xlsx`（表头加粗冻结、首行筛选器、数字是数值），可直接在 Excel 里排序筛选，也能再导入插件；内容与「导出 CSV」一致。
 9. 要批量处理：工具条上的「批量改判」作用于当前筛选出来的那批书（状态标签 + 搜索框决定），选个目标状态一次改完；表头的书名 / 出版社 / 分类号 / 出版年 / 价格 / 页码 / 状态可点排序，再点一次换方向；「判定依据」在表格里只占两行，展开那一行看全文。
+10. 要沉淀规则：「规则说明」页能看到当前规则集版本、每条规则的命中数、人工反馈（否决率、被排除最多的规则）。看着不对劲的书先筛出来，点工具条「记为规则问题」提交一条带证据的提案——插件不会直接改线上规则，审阅采纳后给你一段 markdown 补丁，手动提交进仓库即可。
 
 ## 卸载 / 换装
 

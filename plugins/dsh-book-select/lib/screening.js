@@ -15,7 +15,9 @@ import {
   CONTENT_RULES,
   I_CLASS_WHITELIST,
   PREFILTER_RULES,
+  SEED_RULE_SET,
 } from './rules.js'
+import { renderPrompt } from './ruleset.js'
 
 /** Longest book summary sent to the model, in characters. */
 const SUMMARY_CLIP = 400
@@ -254,7 +256,7 @@ export function backoffDelay(attempt, retryAfterMs, random = Math.random) {
  * half, because a smaller batch is what makes those succeed.
  * @param {object} ctx - plugin context.
  * @param {object[]} books - the batch.
- * @param {{signal?: AbortSignal, onStage?: (stage: string, info?: object) => void, onUsage?: (usage: object) => void}} options - cancellation, stage notice, usage sink.
+ * @param {{signal?: AbortSignal, onStage?: (stage: string, info?: object) => void, onUsage?: (usage: object) => void, ruleSet?: object}} options - cancellation, stage notice, usage sink, active rule set.
  * @returns {Promise<{passed: object[], rejected: object[], review: object[]}>} decoded lists.
  */
 export async function screenBatch(ctx, books, options = {}) {
@@ -294,13 +296,13 @@ export async function screenBatch(ctx, books, options = {}) {
  * can retry halves without duplicating the call shape.
  * @param {object} ctx - plugin context.
  * @param {object[]} books - the batch.
- * @param {{signal?: AbortSignal, onStage?: (stage: string, info?: object) => void, onUsage?: (usage: object) => void}} options - cancellation, stage notice, usage sink.
+ * @param {{signal?: AbortSignal, onStage?: (stage: string, info?: object) => void, onUsage?: (usage: object) => void, ruleSet?: object}} options - cancellation, stage notice, usage sink, active rule set.
  * @returns {Promise<{passed: object[], rejected: object[], review: object[]}>} verdicts.
  */
 async function screenOnce(ctx, books, options) {
   options.onStage?.('calling', { books: books.length })
   const text = await completeText(ctx, {
-    system: AI_RULES,
+    system: renderPrompt(options.ruleSet ?? SEED_RULE_SET),
     messages: [{ role: 'user', content: [{ type: 'text', text: buildScreeningMessage(books) }] }],
     temperature: 0,
     maxTokens: SCREEN_MAX_TOKENS,

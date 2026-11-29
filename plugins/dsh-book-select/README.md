@@ -1,17 +1,17 @@
 # dsh-book-select
 
-图书馆中文图书采购的选书工作台：先把 `doc/` 里 n8n 工作流的两阶段筛选搬成插件——**阶段一**用确定性硬规则预过滤（不花模型调用），**阶段二**把剩下的书分批交给大模型，按分类号规则与内容排除规则判定「通过 / 排除 / 待复审」，结果可人工改判、可导出 CSV，并能就规则本身与实现设计提问。
+图书馆中文图书采购的选书工作台：先把 `doc/` 里 n8n 工作流的两阶段筛选搬成插件——**阶段一**用确定性硬规则预过滤（不花模型调用），**阶段二**把剩下的书分批交给大模型，按分类号规则与内容排除规则判定「通过 / 排除 / 待复审」，结果可人工改判、可导出 CSV 或 `.xlsx`，并能就规则本身与实现设计提问。规则本身是**数据文件**（`rules/rule-set.json`，随仓库走），人工改判会**留痕并汇总成反馈**，看不顺眼的书可以**记为规则提案**进候选区，由人审阅后手动改成下一版规则集。
 
 ## 安装
 
-前置条件：Node.js ≥ 20，DeepSeek Harness（DSH）≥ 0.2.0（`package.json` 的 `engines.dsh` 已声明；版本不匹配时 DSH 会拒绝安装，可用 `dsh plugin --profile <profile> allow-version dsh-book-select@0.1.11 --dsh-version <你的版本> --accept-risk` 放行）。插件本体零第三方运行时依赖，只需把本包装进你的 DSH profile。
+前置条件：Node.js ≥ 20，DeepSeek Harness（DSH）≥ 0.2.0（`package.json` 的 `engines.dsh` 已声明；版本不匹配时 DSH 会拒绝安装，可用 `dsh plugin --profile <profile> allow-version dsh-book-select@0.1.12 --dsh-version <你的版本> --accept-risk` 放行）。插件本体零第三方运行时依赖，只需把本包装进你的 DSH profile。
 
 **方式一：安装 tarball（推荐给别人）**
 
-下载 `dsh-book-select-0.1.11.tgz` 后：
+下载 `dsh-book-select-0.1.12.tgz` 后：
 
 ```bash
-dsh plugin --profile <你的 profile> add <绝对路径>/dsh-book-select-0.1.11.tgz
+dsh plugin --profile <你的 profile> add <绝对路径>/dsh-book-select-0.1.12.tgz
 ```
 
 也可以在 GUI 的「插件」面板里，把 tarball 的**绝对路径**填进安装框。DSH 会把它按 `pnpm add file:...` 装进 profile，自动把本包追加进 `dsh.profile.bundles` 并加载它的 `cordis.patch.yml`——不需要手改 profile 的 patch 文件。装完重启 DSH，浏览器硬刷新（Ctrl+Shift+R）。
@@ -50,8 +50,9 @@ dsh plugin --profile <你的 profile> add github:<你的账号>/<仓库>
 8. 「导出 CSV」按**当前视图**导出——顶部状态标签选哪个就导出哪一批（选「全部」导出全部，选「通过」导出通过的，选「失败」导出失败的），搜索框里有关键词时也只导出命中的那些；按钮旁会写明这次导出的是什么，例如「导出 通过 5 本（搜索「教材」命中）」。文件带 BOM，Excel 直接打开不乱码；文件名带 `-all-` / `-passed-` / `-failed-` 等当前标签名便于区分。导出保留导入时的**全部原始列**（列名、列序、单元格原值都不动，例如 `重复`/`载体`/`预订套数`/`读者对象`/`主题`/`订购号` 这些规则用不到的列也在），只在末尾追加五列：`状态`、`判定依据 / 改判`、`判定来源`（硬规则/大模型/人工）、`敏感词提示`、`批注`；导出顺序与当前排序一致。
 9. 「导出 Excel」导出**同一个视图**的 `.xlsx` 真 Excel 文件（不是改名的 CSV）：表头加粗冻结、首行带筛选器、列宽按内容估算、价格等数字写成数值而不是文本，可以直接排序和筛选，也能再导入回来。表格内容与「导出 CSV」完全一致。
 10. 「历史」按钮：每次导入会存一份清单，之后每判完一批都会就地更新同一份存档（含尚未判完的书），所以中途停掉也不会丢已经判出的结果。点「历史」列出全部存档（文件名、更新时间、总数与各状态的个数），点「载入」把那一份连同判定结果一起恢复到工作台，点「删除」从磁盘移除。最多保留 40 份，旧的自动清理。
-11. 「规则说明」页列出全部硬规则（含本次命中数）、九类分类号规则、内容排除规则、I 类出版社白名单与敏感关键词，以及模型的输出契约。
-12. 「设计问答」页可以问规则与实现的任何细节（为什么阈值是 500 元、批大小怎么选、再加一条规则要改哪里……）。回答只依据规则原文与本文档所述实现，规则没写到的地方会直说未覆盖。
+11. 「规则说明」页列出全部硬规则（含本次命中数）、九类分类号规则、内容排除规则、I 类出版社白名单与敏感关键词，以及模型的输出契约；页面顶部还有**规则集版本**（v 号、来源文件、更新时间、条数与变更记录）、**人工反馈**（模型判通过多少本、人工复核多少本、其中否决多少本、否决率、被排除最多的规则）与**规则提案候选区**（见下）。
+12. **记为规则问题**：在书目表里筛选出可疑的那几本（状态标签 + 搜索框），点工具条的「记为规则问题」，写下要解决什么、选类型（新增排除规则 / 放宽某条 / 调参数 / 优先某类），提交后提案进入「规则说明」页的候选区——**带证据（书名与出版社画像）**，不直接改线上规则。审阅时点「采纳」会生成一段 markdown 补丁（该改 `rules/rule-set.json` 的哪一条），由人手动提交进仓库；点「驳回」只记意见。提案存在 `$DSH_HOME/book-select/proposals.json`。
+13. 「设计问答」页可以问规则与实现的任何细节（为什么阈值是 500 元、批大小怎么选、再加一条规则要改哪里……）。回答只依据规则原文与本文档所述实现，规则没写到的地方会直说未覆盖。
 
 ## 批次监控
 
@@ -73,7 +74,7 @@ token 数字来自模型调用返回的 usage 块（DSH 的 llm 流在 `finish` 
 | 阶段 | 原工作流 | 本插件 |
 | --- | --- | --- |
 | 硬规则预过滤 | `预过滤.js`（页码→价格→影印→I 类白名单→关键词，else-if 首个命中） | `lib/rules.js` 的 `prefilterBook()`：页码、价格、影印、I 类白名单四条同序同判据；关键词改为 `keywordHintOf()` 生成「预筛提示」，不再直接排除 |
-| AI 判定 | `Message a model` + `AIPROMPT_Message a model.md` | `lib/rules.js` 的 `AI_RULES` 原文作 system prompt，`lib/screening.js` 组装与解析 |
+| AI 判定 | `Message a model` + `AIPROMPT_Message a model.md` | 提示词原文存进 `rules/rule-set.json`，由 `lib/ruleset.js` 的 `renderPrompt()` 渲染成 system prompt（`lib/screening.js` 组装与解析） |
 | 结果解析 | `解析AI结果1.js`（去换行 → `JSON.parse`） | `parseScreeningJson()`：去围栏、截取 `{}`、尾逗号与全角引号兜底 |
 | 状态回写 | data table 的 `status/reason` 列 | 内存状态 + 状态机 `pending/passed/rejected/review/failed`，人工改判为最终口径 |
 | 分批 | 50 本/批 | 5–40 本/批（默认 15），并发 1–6 批（默认 6）；单批调用失败进「失败」桶，待判定清空后再整批重试；限流时退避重试同一批 |
@@ -81,17 +82,65 @@ token 数字来自模型调用返回的 usage 块（DSH 的 llm 流在 `finish` 
 
 有意的差异：
 
-- **敏感词只提示、不直接排除**：原工作流在“书名+内容简介”上做子串匹配，会把“综述里提到日本案例”“简介写拒绝心灵鸡汤”这类书误杀。这里仍计算命中词，但作为 `预筛提示` 字段随书交给模型，并在 `AI_RULES` 里明确要求“忽略关键词本身、按内容判断”。
+- **敏感词只提示、不直接排除**：原工作流在“书名+内容简介”上做子串匹配，会把“综述里提到日本案例”“简介写拒绝心灵鸡汤”这类书误杀。这里仍计算命中词，但作为 `预筛提示` 字段随书交给模型，并在提示词里明确要求“忽略关键词本身、按内容判断”。
 - **不猜页码**：原脚本对“不以页结尾”的页码串一律放行，这里保持同样判定，只是把它记为“未提供页码”，不阻断；表格里显示「—」并有一行说明。
 - **漏判必落桶**：模型没提到的书自动转「待复审」而不是丢弃，保证每本书都有归属。
 - **失败与待复审分开**：原工作流把整批调用异常也写进同一个待复审桶，人分不清“模型说需要人看”和“模型根本没判”。现在前者仍是「待复审」，后者是「失败」并保留错误原文；重跑只重试失败的书，且排在待判定之后。
 - **规则编号保留原样**（1–12、15–26，原工作流本身缺 13/14），这样历史数据里的“规则第X条”仍然对得上。
 - **输出格式收紧了提示词**：要求只输出一个 JSON 对象、不要代码块围栏，并把“每本书必须且只能出现在一个数组里”写进 prompt。
 
+## 规则集、人工反馈与规则提案
+
+三件事连成一条线：**规则是数据、判定留痕、意见进候选区**。
+
+### 规则集是数据文件
+
+规则不再写死在代码里，而在 `rules/rule-set.json`（随包发布、跟着仓库走）：
+
+```json
+{
+  "version": 1,
+  "updatedAt": "2026-11-29T00:00:00+08:00",
+  "author": "dsh-book-select",
+  "params": { "minPages": 20, "maxPrice": 500, "reprintWords": ["影印"] },
+  "whitelist": ["人民文学出版社", "……"],
+  "keywords": ["心灵鸡汤", "……"],
+  "classRules": [{ "code": "A", "text": "A 类：……" }],
+  "contentRules": [{ "n": 1, "text": "……" }],
+  "changes": [{ "op": "fix", "target": "whitelist", "before": "……", "after": ["……"], "note": "……" }]
+}
+```
+
+- `lib/rules.js` 退化成「种子 + 解释器」：文件读不到就回退内置种子（`SEED_RULE_SET`），插件照常能跑。
+- 每次判定都用**当前规则集**渲染提示词（`lib/ruleset.js` 的 `renderPrompt()`）；`promptChars` 与「规则集版本」一起写进判定记录与历史存档，所以事后能说清「这批书是按哪一版规则判的」。
+- **口径不变**：种子规则渲染出来的提示词与历史版本逐字节相同（`test/rule-set.test.js` 有等价性守卫），改规则集才会改变判定。
+
+### 人工反馈（改判留痕）
+
+每本书带一条状态轨迹 `statusHistory`（什么时候、从什么状态、到什么状态、来源、理由），人工改判还会把模型原来的判定留在 `autoStatus` / `autoReason`。于是「人工反馈」区能算出：
+
+- **模型判通过**多少本、**人工复核**多少本、**其中否决**多少本、**否决率**；
+- **被排除最多的规则**（硬规则按理由原文、内容规则按模型写的「规则第 X 条」归类）；
+- **人工否决书的出版社 / 分类号画像**——这是判断「哪类书被系统性误杀」的第一手证据。
+
+### 规则提案（候选区）
+
+界面上「记为规则问题」或 `book_select` 的 `propose_rule` 都能提一条提案：
+
+| 字段 | 说明 |
+| --- | --- |
+| `kind` | `exclude-type`（新增排除规则）/ `loosen`（放宽某条）/ `param`（调阈值）/ `priority`（优先某类） |
+| `text` | 提案正文，≤ 500 字 |
+| `evidence` | **必填**：引用的书与书名 |
+| `profile` | 证据书的出版社 / 分类号 Top（自动生成） |
+| `status` | `pending` → `accepted` / `rejected`，附审阅意见 |
+
+**插件永远不会直接改线上规则**：采纳只是生成一段 markdown 补丁（该往 `rules/rule-set.json` 加哪一条、改什么），由人手动提交进仓库、提版本。提案文件在 `$DSH_HOME/book-select/proposals.json`。
+
 ## 扩展
 
-- 阈值、白名单、关键词、九类分类号规则、内容排除规则、给模型的 system prompt，全在 `lib/rules.js` 顶部；`AI_RULES` 是判定口径的唯一来源。
-- 新增一条内容排除规则：往 `CONTENT_RULES` 加 `{ n, text }`（`n` 用下一个未占用的编号），改完重启插件条目，然后在「规则说明」页确认它出现在列表里，再拿示例数据跑一次判定看是否命中。
+- 阈值、白名单、关键词、九类分类号规则、内容排除规则、给模型的 system prompt，现在都在 `rules/rule-set.json` 里（见上一节）。改规则 = 改这个文件 + 升 `version` + 在 `changes` 里写一句为什么 + 提交仓库；提示词由 `lib/ruleset.js` 的 `renderPrompt()` 从它生成。
+- 新增一条内容排除规则：在 `rules/rule-set.json` 的 `contentRules` 里加 `{ n, text }`（`n` 用下一个未占用的编号），改完重启插件条目，在「规则说明」页确认它出现（规则集版本号与条数会同步变化），再拿示例数据跑一次判定看是否命中。
 - 表头别名、位置字段顺序在 `lib/parse.js` 的 `HEADER_ALIASES` / `POSITIONAL_FIELDS`。
 - 批大小边界在 `index.js` 的 `BATCH_MIN/BATCH_MAX/BATCH_DEFAULT`；并发度边界在 `index.js` 的 `CONCURRENCY_MIN/CONCURRENCY_MAX/CONCURRENCY_DEFAULT`，批次池与冷却闸在 `lib/scheduler.js`。
 
@@ -102,7 +151,9 @@ package.json        dsh.bundle.patch + dsh.client（web / immediately / inject�
 cordis.patch.yml    插入 book-select 条目（带重复挂载保护）
 index.js            Host 入口：/book-select/api/* 路由、内存状态、分批任务、批次报告（job.batchLog）、book_select 工具
 client.js           浏览器入口：注册 sidebar.panellist 图标 + main 面板工作台组件（批次监控面板在这里）
-lib/rules.js        规则常量 + 预过滤实现 + 给模型的 system prompt
+lib/rules.js        规则种子（内置兜底）+ 预过滤实现 + 给模型的 system prompt 原文
+lib/ruleset.js      规则集读写与提示词渲染（loadRuleSet / renderPrompt / ruleSetSummary）
+rules/rule-set.json 规则集数据文件（阈值、白名单、关键词、分类号规则、内容排除规则、变更记录）
 lib/parse.js        xlsx / CSV / TSV / JSON 解析与字段归一化
 lib/screening.js    模型调用（llm.stream 聚合成文本、接住 usage 块、阶段回调）、输出解析、设计问答
 lib/scheduler.js    批次池（有界并发）、共享冷却闸（限流时让所有 worker 一起等）
@@ -113,7 +164,7 @@ locale/*.json       插件卡片标题与描述（中英）
 - **宿主与浏览器怎么通信**：Host 半边在 `/book-select/api` 挂一个 prefix 路由，只接受 POST，先用 `connection.requestRejection` 做同源检查，再按路径尾段分派到 `operations` 表。UI 用同源 `fetch` 调同一张表，所以界面与工具的行为不会分叉。
 - **导出**：CSV 在浏览器侧拼好下载（带 BOM，Excel 不乱码）；`.xlsx` 由浏览器把当前视图的表头与行交给 Host 的 `exportXlsx`，Host 用 `lib/xlsx.js` 打包成 ZIP + OOXML 的真 Excel 文件（表头加粗冻结、首行筛选器、数字写成数值、列宽按内容估算），再把字节 base64 回传，浏览器下载。之所以绕这一圈：ZIP 容器要 CRC-32 与 deflate，只有 Host 侧有 zlib。
 - **模型调用**：走 `ctx.llm.stream()`，模型取 `agentDefaultModel.currentSelection()`（即当前会话选的模型），判定 `temperature: 0`、`maxTokens: 16000`（推理模型的思考也吃这份预算，太小会整批空返回，此时会按 `/没有返回任何文本|JSON/` 判定为可恢复错误并自动对半拆批重试，最多 3 层）；限流（失败码 `RATE_LIMIT`）不拆批，而是退避后重试同一批，最多 3 次；问答 `temperature: 0.2`、`maxTokens: 2600`，并限制默认 400 字以内以免被截断。`lib/screening.js` 还会把每次调用推来的 usage 块与当前阶段（调用/解析/退避/拆批）通过 `onUsage` / `onStage` 回调报给 Host，Host 据此写出批次报告。
-- **给 Agent 的工具**：`book_select`，参数与 HTTP 接口一一对应（`action` 取 `status/import/sample/run/cancel/results/set_status/set_note/rules/history/load_history/delete_history/ask/reset`）。默认操作与侧边栏面板同一个清单（键 `workbench`），所以“帮我把这份书单筛一遍”这类话，Agent 直接调工具即可，界面上会看到同一份结果。`set_status` 可以一次改一本（`book_id`），也可以一次改一批（`book_ids` 传 id 数组）——面板上的「批量改判」走的就是同一个接口。
+- **给 Agent 的工具**：`book_select`，参数与 HTTP 接口一一对应（`action` 取 `status/import/sample/run/cancel/results/set_status/set_note/rules/history/load_history/delete_history/propose_rule/proposals/decide_proposal/ask/reset`）。默认操作与侧边栏面板同一个清单（键 `workbench`），所以“帮我把这份书单筛一遍”这类话，Agent 直接调工具即可，界面上会看到同一份结果。`set_status` 可以一次改一本（`book_id`），也可以一次改一批（`book_ids` 传 id 数组）——面板上的「批量改判」走的就是同一个接口。`propose_rule` / `proposals` / `decide_proposal` 让 Agent 也能提规则提案、列出候选、给出采纳或驳回意见。
 - **状态放哪**：当前工作清单在 Host 进程内存里，按清单键（UI 固定 `workbench`）存。存档另存为 JSON 文件：每份清单一个文件，放在 `$DSH_HOME/book-select/history/<id>.json`（默认 `C:\Users\<你>\.dsh\book-select\history`），导入时写一次、每批判定后再写一次、人工改判与批注也写，最多保留 40 份。插件重载会丢掉内存里的当前清单，但历史存档还在，点「历史」载入即可继续。
 - **配色与可读性**：面板只使用主题自带的 `--dsw-alias-*` 令牌，次要文字一律取不透明的 `--dsw-alias-label-secondary`（不要用 `color-mix(..., transparent)` 混出半透明——那会把亮色主题下的对比度压到 3.6:1，达不到 WCAG AA 的 4.5:1）。「判定依据」是这一列的主要内容，用正文色 `--dsw-alias-label-primary` + 12px / 1.5 行高；责任者、来源、预筛提示等配角信息用次要色 + 11.5px。
 
@@ -128,3 +179,6 @@ locale/*.json       插件卡片标题与描述（中英）
 - 「批量改判」只作用于**当前筛选结果**（状态标签 + 搜索框），范围就是表格此刻显示的那些书；它不会去动被筛掉的书，也不允许批量置成「失败」（失败只来自模型调用出错）。
 - 排序只是显示顺序，不改判定；导出顺序跟着排序走（不排序时就是导入原序）。
 - 判定质量取决于模型对分类号与内容简介的理解；信息不足的书应落在「待复审」而不是硬判——这也是规则里“宽进严出”的本意。
+- 规则集文件（`rules/rule-set.json`）缺失或损坏时，插件回退到内置种子规则并在「规则说明」页标明来源是「内置」，此时改动规则集不会生效。
+- 规则提案只是候选：插件不会替人改线上规则，采纳后要自己把补丁提交进仓库并升规则集版本号；提案文件存在本机 `$DSH_HOME/book-select/proposals.json`，换机器不会同步。
+- 人工反馈的统计只覆盖**当前这份清单**（载入历史清单时会一并恢复）；否决率要攒够人工改判才有意义，没改判时是 0。

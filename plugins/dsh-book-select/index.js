@@ -17,7 +17,6 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 import {
-  AI_RULES,
   CLASS_RULES,
   CONTENT_RULES,
   I_CLASS_WHITELIST,
@@ -26,9 +25,22 @@ import {
   countPrefilterHits,
 } from './lib/rules.js'
 import { importBooks, sampleBooks } from './lib/parse.js'
+import { loadRuleSet, renderPrompt, ruleSetSummary } from './lib/ruleset.js'
 import { createCooldownGate, runPool, splitBatches } from './lib/scheduler.js'
 import { answerDesignQuestion, modelLabel, normalizeNo, screenBatch } from './lib/screening.js'
 import { buildXlsx } from './lib/xlsx.js'
+
+/**
+ * The active rule set, read once from `rules/rule-set.json`. A broken file
+ * falls back to the built-in rules, so screening never stops working.
+ * @param {object} [ctx] - plugin context, for the logger.
+ * @returns {object} the rule set every decision reads from.
+ */
+let cachedRuleSet = null
+function ruleSetOf(ctx) {
+  if (cachedRuleSet === null) cachedRuleSet = loadRuleSet(ctx?.logger)
+  return cachedRuleSet
+}
 
 /** Loader identity (must equal the package name). */
 export const name = 'dsh-book-select'
@@ -71,6 +83,19 @@ const HISTORY_LIMIT = 40
 
 /** History ids double as file names, so only harmless characters are allowed. */
 const HISTORY_ID_RE = /^[A-Za-z0-9._-]{1,80}$/
+
+/**
+ * Where rule proposals live: one file next to the history, holding every
+ * candidate a librarian has filed.
+ */
+const PROPOSAL_DIR = join(process.env.DSH_HOME ?? join(homedir(), '.dsh'), 'book-select')
+const PROPOSAL_FILE = join(PROPOSAL_DIR, 'proposals.json')
+
+/** What a proposal asks for. */
+const PROPOSAL_KINDS = ['exclude-type', 'loosen', 'param', 'priority']
+
+/** How long a proposal's text may be. */
+const PROPOSAL_TEXT_MAX = 500
 
 /** An error that maps onto a specific HTTP status for the JSON route. */
 class RequestError extends Error {
@@ -216,10 +241,11 @@ function countsOf(items) {
  * @returns {object} summary without items.
  */
 function summaryOf(state, ctx) {
+  const ruleSet = ruleSetOf(ctx)
   return {
     revision: state.revision,
     counts: countsOf(state.items),
-    hits: state.items.length === 0 ? null : countPrefilterHits(state.items),
+    hits: state.items.length === 0 ? null : countPrefilterHits(state.items, ruleSet),
     job: state.job,
     options: state.options,
     lastError: state.lastError,
@@ -229,6 +255,11 @@ function summaryOf(state, ctx) {
     importedAt: state.importedAt,
     columns: state.columns ?? [],
     model: ctx === null ? null : modelLabel(ctx),
+    // Which rule set decided this list: the version travels with the verdicts
+    // so a later run can be compared against the rules that produced it.
+    rules: ruleSetSummary(ruleSet),
+    // What the human's own overrides say about those rules.
+    feedback: feedbackOf(state.items),
   }
 }
 
@@ -257,6 +288,104 @@ function bookOf(item) {
     // The librarian's own remark on this book: free text, independent of the
     // verdict, written by hand and kept with the record.
     note: item.note ?? '',
+    // How this book got where it is: every status change is kept, so a manual
+    // override no longer hides the verdict the model gave.
+    statusHistory: Array.isArray(item.statusHistory) ? item.statusHistory : [],
+    // The automatic verdict, kept when a human overrides it.
+    autoStatus: item.autoStatus ?? null,
+    autoReason: item.autoReason ?? '',
+  }
+}
+
+/**
+ * Write a status change onto a book and keep the trail.
+ *
+ * Every change is appended to `statusHistory`, and the automatic verdict is
+ * preserved: a manual override replaces what the panel shows, but the model's
+ * own answer stays available so its accuracy can be measured afterwards.
+ * @param {object} book - the book to change.
+ * @param {string} status - the new status.
+ * @param {string} source - who decided: 'rule', 'ai' or 'manual'.
+ * @param {string} reason - why.
+ * @param {{keepAuto?: boolean}} [options] - set keepAuto to also record the
+ *   previous verdict as the automatic one.
+ */
+function setBookStatus(book, status, source, reason, options = {}) {
+  const previous = { status: book.status, source: book.source, reason: book.reason }
+  if (options.keepAuto === true && (book.autoStatus === undefined || book.autoStatus === null)) {
+    book.autoStatus = previous.status ?? null
+    book.autoReason = previous.reason ?? ''
+  }
+  book.status = status
+  book.source = source
+  book.reason = reason
+  if (!Array.isArray(book.statusHistory)) book.statusHistory = []
+  book.statusHistory.push({
+    at: new Date().toISOString(),
+    from: previous.status ?? null,
+    to: status,
+    source,
+    reason,
+  })
+}
+
+/**
+ * What the human's own verdicts say about the rules.
+ *
+ * The plugin records every override, so the two questions that decide whether
+ * a rule set works can be answered: how often the human turns down a book the
+ * model passed, and which rule produced the rejections the human reverses.
+ * @param {object[]} items - the books of a list.
+ * @returns {object} counters and top lists.
+ */
+function feedbackOf(items) {
+  const ruleHits = new Map()
+  const classHits = new Map()
+  const publishers = new Map()
+  const classes = new Map()
+  let aiPassed = 0
+  let manualRejected = 0
+  let manualPassed = 0
+  let reviewed = 0
+  for (const item of items) {
+    if (item.autoStatus === 'passed') aiPassed++
+    const manual = item.source === 'manual'
+    if (manual) reviewed++
+    if (manual && item.status === 'rejected' && item.autoStatus === 'passed') manualRejected++
+    if (manual && item.status === 'passed' && item.autoStatus === 'rejected') manualPassed++
+    if (item.status !== 'rejected') continue
+    // Which rule produced this rejection: the hard rules carry their own
+    // wording, the model's rejections cite the rule they applied.
+    let key = ''
+    if (item.source === 'rule') key = item.reason ?? ''
+    else {
+      const cited = /规则第\s*(\d+)\s*条/.exec(item.reason ?? '')
+      key = cited === null ? '模型判断（未标注规则）' : `内容规则第 ${cited[1]} 条`
+    }
+    if (key !== '') ruleHits.set(key, (ruleHits.get(key) ?? 0) + 1)
+    const cls = String(item.cls ?? '').trim().toUpperCase()
+    if (cls !== '') classHits.set(cls, (classHits.get(cls) ?? 0) + 1)
+    if (manual) {
+      const publisher = String(item.publisher ?? '').trim()
+      if (publisher !== '') publishers.set(publisher, (publishers.get(publisher) ?? 0) + 1)
+      if (cls !== '') classes.set(cls, (classes.get(cls) ?? 0) + 1)
+    }
+  }
+  const top = (map, limit) => [...map.entries()]
+    .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))
+    .slice(0, limit)
+    .map(([name, count]) => ({ name, count }))
+  return {
+    aiPassed,
+    reviewed,
+    manualRejected,
+    manualPassed,
+    // Share of the model's pass list the human turned down — the precision of
+    // the "passed" verdict, measured on the books the human actually saw.
+    manualRejectionRate: aiPassed === 0 ? 0 : Math.round((manualRejected / aiPassed) * 1000) / 1000,
+    ruleHits: top(ruleHits, 12),
+    classHits: top(classHits, 12),
+    manualProfile: { publishers: top(publishers, 8), classes: top(classes, 8) },
   }
 }
 
@@ -286,23 +415,126 @@ function applyOutcome(batch, outcome) {
     if (book === undefined) book = byTitle.get(String(entry.题名 ?? entry.title ?? '').trim())
     if (book === undefined || seen.has(book.id)) return
     seen.add(book.id)
-    book.status = status
-    book.source = 'ai'
-    book.reason = status === 'passed'
+    const reason = status === 'passed'
       ? String(entry.通过理由 ?? '').trim()
       : status === 'rejected'
         ? String(entry.排除原因 ?? '').trim()
         : String(entry.待复审原因 ?? '').trim()
+    // The model's own verdict, kept even when a human overrides it later.
+    book.autoStatus = status
+    book.autoReason = reason
+    setBookStatus(book, status, 'ai', reason)
   }
   outcome.passed.forEach(assign('passed'))
   outcome.rejected.forEach(assign('rejected'))
   outcome.review.forEach(assign('review'))
   for (const book of batch) {
     if (seen.has(book.id)) continue
-    book.status = 'review'
-    book.source = 'ai'
-    book.reason = '模型未给出判定，转入待复审'
+    setBookStatus(book, 'review', 'ai', '模型未给出判定，转入待复审')
   }
+}
+
+/**
+ * Read every filed rule proposal.
+ * @returns {Promise<object[]>} the proposals, newest first.
+ */
+async function readProposals() {
+  try {
+    const raw = JSON.parse(await readFile(PROPOSAL_FILE, 'utf8'))
+    const list = Array.isArray(raw) ? raw : Array.isArray(raw.proposals) ? raw.proposals : []
+    return list
+  } catch {
+    // No file yet, or an unreadable one: an empty list is the safe answer.
+    return []
+  }
+}
+
+/**
+ * Write the proposals back to disk.
+ * @param {object[]} list - the proposals.
+ * @returns {Promise<void>} resolves when the file is written.
+ */
+async function writeProposals(list) {
+  await mkdir(PROPOSAL_DIR, { recursive: true })
+  await writeFile(
+    PROPOSAL_FILE,
+    JSON.stringify({ updatedAt: new Date().toISOString(), proposals: list }, null, 2),
+    'utf8',
+  )
+}
+
+/**
+ * Summarise the books a proposal points at: how many, which publishers, which
+ * classes. The profile is what tells two proposals apart.
+ * @param {object[]} books - the evidence books.
+ * @returns {object} counts, top publishers and top classes.
+ */
+function profileOf(books) {
+  const publishers = new Map()
+  const classes = new Map()
+  for (const book of books) {
+    const publisher = String(book.publisher ?? '').trim()
+    if (publisher !== '') publishers.set(publisher, (publishers.get(publisher) ?? 0) + 1)
+    const cls = String(book.cls ?? '').trim().toUpperCase()
+    if (cls !== '') classes.set(cls, (classes.get(cls) ?? 0) + 1)
+  }
+  const top = (map) => [...map.entries()]
+    .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))
+    .slice(0, 5)
+    .map(([name, count]) => ({ name, count }))
+  return { count: books.length, publishers: top(publishers), classes: top(classes) }
+}
+
+/**
+ * Turn an accepted proposal into a patch a librarian can review and apply by
+ * hand. The plugin never edits the live rule set itself: the rule set is a
+ * document in the repository, and changing it is a reviewed act.
+ * @param {object} proposal - the accepted proposal.
+ * @param {object} ruleSet - the rule set the proposal was filed against.
+ * @returns {string} a markdown patch.
+ */
+function proposalPatch(proposal, ruleSet) {
+  const kind = proposal.kind
+  const heading = {
+    'exclude-type': '新增内容排除规则',
+    loosen: '放宽现有规则',
+    param: '调整规则参数',
+    priority: '调整出版社/分类号优先级',
+  }[kind] ?? kind
+  let suggestion = ''
+  if (kind === 'exclude-type') {
+    const next = Math.max(0, ...ruleSet.contentRules.map((rule) => rule.n)) + 1
+    suggestion = `  "contentRules": [\n    ...现有 ${ruleSet.contentRules.length} 条,\n    { "n": ${next}, "text": ${JSON.stringify(proposal.text)} }\n  ]`
+  } else if (kind === 'param') {
+    suggestion = `  "params": { ...现有参数, "minPages": 20, "maxPrice": 500 }  // 按提案调整`
+  } else if (kind === 'loosen') {
+    suggestion = `  // 从现有规则中删去或放宽对应条目：${proposal.text}`
+  } else {
+    suggestion = `  // 调整 classRules / whitelist 中对应条目：${proposal.text}`
+  }
+  const evidence = (proposal.evidence?.titles ?? []).slice(0, 8).map((title) => `《${title}》`).join('、')
+  return `# 规则提案 ${proposal.id}
+
+- 类型：${kind}（${heading}）
+- 提出时间：${proposal.createdAt}
+- 证据：${proposal.evidence?.bookIds?.length ?? 0} 本${evidence === '' ? '' : `，例如 ${evidence}`}
+- 证据画像：${(proposal.profile?.publishers ?? []).map((entry) => `${entry.name}×${entry.count}`).join('、') || '无'}
+
+## 提案内容
+
+${proposal.text}
+
+## 建议改动（rules/rule-set.json）
+
+\`\`\`json
+${suggestion}
+\`\`\`
+
+## 审阅
+
+- 状态：${proposal.status === 'accepted' ? '已采纳（待提交仓库）' : proposal.status === 'rejected' ? '已否决' : '待审阅'}
+- 审阅意见：${proposal.decision?.comment ?? ''}
+`
 }
 
 /**
@@ -324,8 +556,7 @@ export function apply(ctx) {
     return state
   }
 
-  /** Drop the oldest history files once the directory grows past the limit. */
-  const pruneHistory = async () => {
+  /** Drop the oldest history files once the directory grows past the limit. */  const pruneHistory = async () => {
     try {
       const names = (await readdir(HISTORY_DIR)).filter((entry) => entry.endsWith('.json')).sort()
       const extra = names.slice(0, Math.max(0, names.length - HISTORY_LIMIT))
@@ -361,6 +592,13 @@ export function apply(ctx) {
         job: state.job,
         counts: countsOf(state.items),
         items: state.items,
+        // The rule set the verdicts were made with, so a later run can be
+        // compared against the rules that produced them.
+        rulesVersion: ruleSetOf(ctx).version ?? 0,
+        rulesSource: ruleSetOf(ctx).source ?? 'seed',
+        // The counters the panel shows: how often the human overrode the model,
+        // and which rule produced the rejections.
+        feedback: feedbackOf(state.items),
       }
       await mkdir(HISTORY_DIR, { recursive: true })
       await writeFile(historyFile(state.historyId), JSON.stringify(record), 'utf8')
@@ -463,7 +701,13 @@ export function apply(ctx) {
     }
     state.abort?.abort(new Error('新的导入替换了当前任务'))
     state.abort = null
-    state.items = imported.books.map(bookOf)
+    // The prefilter already decided some books; record that as the first step
+    // of each book's trail.
+    state.items = imported.books.map((book) => {
+      const projected = bookOf(book)
+      setBookStatus(projected, book.status ?? 'pending', book.source ?? '', book.reason ?? '')
+      return projected
+    })
     state.stats = imported.stats
     state.columns = Array.isArray(imported.stats?.columns) ? imported.stats.columns : []
     state.note = imported.note
@@ -505,6 +749,9 @@ export function apply(ctx) {
     state.options.concurrency = concurrency
     const controller = new AbortController()
     state.abort = controller
+    // The rule set this run decides with. It is read once, so a run never mixes
+    // two rule versions, and the version is recorded with the verdicts.
+    const ruleSet = ruleSetOf(ctx)
     // One gate for the whole run: a rate-limited worker holds the others back
     // instead of everyone hammering the provider at once.
     const gate = createCooldownGate()
@@ -528,6 +775,9 @@ export function apply(ctx) {
       batchesDone: 0,
       batchSize: size,
       concurrency,
+      // Which rule set produced this run's verdicts.
+      rulesVersion: ruleSet.version ?? 0,
+      rulesSource: ruleSet.source ?? 'seed',
       startedAt: new Date().toISOString(),
       finishedAt: null,
       error: null,
@@ -574,6 +824,7 @@ export function apply(ctx) {
               const outcome = await screenBatch(ctx, batch, {
                 signal: controller.signal,
                 gate,
+                ruleSet,
                 onStage: (stage, info) => {
                   record.stage = stage
                   record.stageInfo = info ?? null
@@ -613,9 +864,7 @@ export function apply(ctx) {
               record.status = 'failed'
               record.error = reason
               for (const book of batch) {
-                book.status = 'failed'
-                book.source = 'ai'
-                book.reason = `AI 判定失败：${reason}`
+                setBookStatus(book, 'failed', 'ai', `AI 判定失败：${reason}`)
               }
             }
             record.endedAt = new Date().toISOString()
@@ -650,7 +899,10 @@ export function apply(ctx) {
 
   /** Import from a paste or an upload, then prefilter. */
   const doImport = (state, payload) => {
-    const imported = importBooks({ text: payload.text, base64: payload.base64, filename: payload.filename })
+    const imported = importBooks(
+      { text: payload.text, base64: payload.base64, filename: payload.filename },
+      { ruleSet: ruleSetOf(ctx) },
+    )
     adoptImport(state, { ...imported, filename: payload.filename })
     return { ...summaryOf(state, ctx), items: state.items.map(bookOf) }
   }
@@ -710,9 +962,9 @@ export function apply(ctx) {
     }
     const reason = typeof payload.reason === 'string' ? payload.reason.trim() : ''
     for (const book of books) {
-      book.status = status
-      book.source = 'manual'
-      if (reason !== '') book.reason = reason
+      // The automatic verdict is kept: the panel shows the human's call, the
+      // record still knows what the model said.
+      setBookStatus(book, status, 'manual', reason === '' ? book.reason : reason, { keepAuto: true })
     }
     state.revision++
     void persist(state)
@@ -765,16 +1017,21 @@ export function apply(ctx) {
   }
 
   /** Static rule documentation for the rules panel. */
-  const ruleDigest = () => ({
-    prefilter: PREFILTER_RULES,
-    classes: CLASS_RULES,
-    content: CONTENT_RULES,
-    keywords: BANNED_KEYWORDS,
-    whitelist: I_CLASS_WHITELIST,
-    aiPrompt: AI_RULES,
-    batch: { min: BATCH_MIN, max: BATCH_MAX, default: BATCH_DEFAULT },
-    sample: '内置示例：12 条记录，覆盖页码、价格、影印、I 类白名单、关键词与语义判定各条路径。',
-  })
+  const ruleDigest = () => {
+    const ruleSet = ruleSetOf(ctx)
+    return {
+      prefilter: PREFILTER_RULES,
+      classes: CLASS_RULES,
+      content: CONTENT_RULES,
+      keywords: BANNED_KEYWORDS,
+      whitelist: I_CLASS_WHITELIST,
+      aiPrompt: renderPrompt(ruleSet),
+      batch: { min: BATCH_MIN, max: BATCH_MAX, default: BATCH_DEFAULT },
+      sample: '内置示例：12 条记录，覆盖页码、价格、影印、I 类白名单、关键词与语义判定各条路径。',
+      // The rule set as data: version, change log and the counts the panel shows.
+      ruleSet: ruleSetSummary(ruleSet),
+    }
+  }
 
   /**
    * Shared operation table: the HTTP route and the agent tool both call these,
@@ -810,6 +1067,65 @@ export function apply(ctx) {
       return summaryOf(createState(state.key), ctx)
     },
     rules: () => ruleDigest(),
+    // Rule proposals: candidates a librarian files for the rule set. They are
+    // stored outside the rule set on purpose — the rule set is a document in
+    // the repository, and changing it is a reviewed act.
+    proposeRule: async (payload) => {
+      const state = stateFor(payload.sessionId)
+      const kind = String(payload.kind ?? '').trim()
+      if (!PROPOSAL_KINDS.includes(kind)) {
+        throw new RequestError(400, 'invalid-kind', `不支持的提案类型：${kind}`)
+      }
+      const text = String(payload.text ?? '').trim()
+      if (text === '') throw new RequestError(400, 'missing-text', '请写清楚这条提案要解决什么。')
+      if (text.length > PROPOSAL_TEXT_MAX) {
+        throw new RequestError(400, 'text-too-long', `提案内容不超过 ${PROPOSAL_TEXT_MAX} 字。`)
+      }
+      const ids = Array.isArray(payload.bookIds) ? payload.bookIds.map((value) => String(value)) : []
+      if (ids.length === 0) {
+        throw new RequestError(400, 'missing-evidence', '提案必须带证据：请先筛选出相关的书，再记为规则问题。')
+      }
+      const wanted = new Set(ids)
+      const books = state.items.filter((item) => wanted.has(item.id))
+      if (books.length === 0) throw new RequestError(404, 'not-found', '找不到提案引用的图书。')
+      const proposal = {
+        id: `prop-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+        kind,
+        text,
+        evidence: { bookIds: books.map((book) => book.id), titles: books.map((book) => String(book.title ?? '')) },
+        profile: profileOf(books),
+        author: String(payload.author ?? '').trim() || '馆员',
+        createdAt: new Date().toISOString(),
+        status: 'pending',
+        decision: null,
+        ruleSetVersion: ruleSetOf(ctx).version ?? 0,
+      }
+      const list = await readProposals()
+      list.unshift(proposal)
+      await writeProposals(list)
+      return { proposals: list, proposal }
+    },
+    listProposals: async () => ({ proposals: await readProposals(), path: PROPOSAL_FILE }),
+    decideProposal: async (payload) => {
+      const id = String(payload.id ?? '').trim()
+      const decision = String(payload.decision ?? '').trim()
+      if (!['accepted', 'rejected', 'pending'].includes(decision)) {
+        throw new RequestError(400, 'invalid-decision', `不支持的审阅结果：${decision}`)
+      }
+      const list = await readProposals()
+      const proposal = list.find((entry) => entry.id === id)
+      if (proposal === undefined) throw new RequestError(404, 'not-found', `找不到提案：${id}`)
+      proposal.status = decision
+      proposal.decision = {
+        comment: String(payload.comment ?? '').trim(),
+        decidedAt: new Date().toISOString(),
+      }
+      await writeProposals(list)
+      // An accepted proposal comes with a patch to apply by hand; the plugin
+      // never edits the rule set behind the librarian's back.
+      const patch = decision === 'accepted' ? proposalPatch(proposal, ruleSetOf(ctx)) : ''
+      return { proposals: list, proposal, patch }
+    },
     history: async (payload) => listHistory(),
     loadHistory: (payload) => loadHistory(stateFor(payload.sessionId), payload),
     deleteHistory: (payload) => deleteHistory(stateFor(payload.sessionId), payload),
@@ -874,8 +1190,8 @@ export function apply(ctx) {
       properties: {
         action: {
           type: 'string',
-          enum: ['status', 'import', 'sample', 'run', 'cancel', 'results', 'set_status', 'set_note', 'rules', 'history', 'load_history', 'delete_history', 'ask', 'reset'],
-          description: 'status: session summary + books. import: load text/tsv/csv/json book list. sample: load the 12 demo records. run: screen books still pending, then retry failed ones. cancel: stop the running job. results: filtered verdict list. set_status: override one book. set_note: write the librarian\'s own note on one book. rules: rule documentation. history: list saved lists. load_history: restore one saved list. delete_history: drop one saved list. ask: question about the rules or the design. reset: clear the session.',
+          enum: ['status', 'import', 'sample', 'run', 'cancel', 'results', 'set_status', 'set_note', 'rules', 'history', 'load_history', 'delete_history', 'propose_rule', 'proposals', 'decide_proposal', 'ask', 'reset'],
+          description: 'status: session summary + books. import: load text/tsv/csv/json book list. sample: load the 12 demo records. run: screen books still pending, then retry failed ones. cancel: stop the running job. results: filtered verdict list. set_status: override one book. set_note: write the librarian\'s own note on one book. rules: rule documentation (the rule set version, its change log and the prompt). history: list saved lists. load_history: restore one saved list. delete_history: drop one saved list. propose_rule: file a rule proposal with evidence (the rule set itself is never edited by the plugin). proposals: list the filed proposals. decide_proposal: accept or reject a proposal (accepting returns a patch to apply by hand). ask: question about the rules or the design. reset: clear the session.',
         },
         session_id: { type: 'string', description: 'Target list key. Defaults to the shared workbench list that the sidebar panel shows.' },
         text: { type: 'string', description: 'For import: pasted table text (TSV from Excel), CSV, or a JSON array of books.' },
@@ -892,6 +1208,15 @@ export function apply(ctx) {
         reason: { type: 'string', description: 'For set_status: optional evidence/reason to record.' },
         note: { type: 'string', description: 'For set_note: the remark to store on that book (empty string clears it).' },
         question: { type: 'string', description: 'For ask: the question about the rules or the design.' },
+        proposal_kind: {
+          type: 'string',
+          enum: PROPOSAL_KINDS,
+          description: 'For propose_rule: what the proposal asks for — exclude-type (a new content exclusion), loosen (relax an existing rule), param (a threshold), priority (publisher/class priority).',
+        },
+        proposal_id: { type: 'string', description: 'For decide_proposal: the id of the proposal to review.' },
+        decision: { type: 'string', enum: ['accepted', 'rejected', 'pending'], description: 'For decide_proposal: the review outcome.' },
+        comment: { type: 'string', description: 'For decide_proposal: the review note.' },
+        author: { type: 'string', description: 'For propose_rule: who files the proposal.' },
       },
     },
     output: {
@@ -932,6 +1257,18 @@ export function apply(ctx) {
           return operations.loadHistory({ ...base, id: args.history_id })
         case 'delete_history':
           return operations.deleteHistory({ ...base, id: args.history_id })
+        case 'propose_rule':
+          return operations.proposeRule({
+            ...base,
+            kind: args.proposal_kind,
+            text: args.text,
+            bookIds: args.book_ids,
+            author: args.author,
+          })
+        case 'proposals':
+          return operations.listProposals(base)
+        case 'decide_proposal':
+          return operations.decideProposal({ ...base, id: args.proposal_id, decision: args.decision, comment: args.comment })
         case 'ask':
           return operations.ask({ ...base, question: args.question })
         case 'reset':

@@ -153,6 +153,46 @@ window.__ModuleLoader__.load({
       rulesWhitelist: 'I 类出版社白名单',
       rulesOutput: '模型输出契约',
       rulesOutputBody: '{"passed": [], "rejected": [], "review": []} — passed 记「通过理由」，rejected 记「规则第X条 + 具体依据」，review 记「待复审原因」。每本书必须且只能落在一个数组里；模型漏判的书自动转入待复审。',
+      ruleSetTitle: '规则集版本',
+      ruleSetSourceFile: '来自仓库里的规则集文件',
+      ruleSetSourceSeed: '内置规则（没读到规则集文件）',
+      ruleSetUpdated: '更新于 {date}',
+      ruleSetAuthor: '维护者 {name}',
+      ruleSetParams: '参数：页码 ≥ {minPages} 页 · 定价 ≤ {maxPrice} 元 · 影印词 {words}',
+      ruleSetCounts: '分类号规则 {classes} 条 · 内容排除 {content} 条 · 敏感词 {keywords} 个 · 白名单 {whitelist} 家',
+      ruleSetChanges: '变更记录',
+      ruleSetChangeFix: '修正',
+      ruleSetChangeAdd: '新增',
+      ruleSetChangeRemove: '删除',
+      feedbackTitle: '人工反馈',
+      feedbackHint: '记录的是你把模型的判定改掉的地方。模型说通过、你把它否掉的占比，就是「通过」这一档的准确率。',
+      feedbackAiPassed: '模型判通过',
+      feedbackReviewed: '人工复核',
+      feedbackRejected: '其中否决',
+      feedbackRate: '否决率 {rate}',
+      feedbackRuleHits: '被排除最多的规则',
+      feedbackProfile: '人工否决书的出版社 / 分类号',
+      feedbackEmpty: '还没有人工改判。改判之后，这里会给出模型「通过」档的准确率与最常被毙掉的规则。',
+      proposalsTitle: '规则提案候选区',
+      proposalsHint: '提案只作候选：规则集是仓库里的文件，要改由人改文件、提 commit。采纳后这里给出一段可照抄的补丁。',
+      proposalsEmpty: '还没有提案。在书目页筛选出相关书目，点「记为规则问题」就能提一条。',
+      proposalFile: '记为规则问题',
+      proposalKindExcludeType: '新增排除类型',
+      proposalKindLoosen: '放宽现有规则',
+      proposalKindParam: '调整参数阈值',
+      proposalKindPriority: '调整出版社 / 分类号优先级',
+      proposalTextPlaceholder: '这条规则应该怎么改？举一两个例子更好。',
+      proposalEvidence: '证据：当前筛选的 {count} 本',
+      proposalSubmit: '提交提案',
+      proposalCancel: '取消',
+      proposalAccept: '采纳',
+      proposalReject: '驳回',
+      proposalStatusPending: '待审阅',
+      proposalStatusAccepted: '已采纳',
+      proposalStatusRejected: '已驳回',
+      proposalPatch: '采纳后请把下面这段改动写进 rules/rule-set.json，再提一次 commit：',
+      proposalFiled: '提案已提交',
+      proposalDecided: '审阅结果已记录',
       qaTitle: '针对规则与设计提问',
       qaHint: '回答只依据规则原文与本插件的实现说明；规则没写到的地方会直接说「规则未覆盖」，不做编造。',
       qaPlaceholder: '例如：为什么 I 类只保留这 15 家出版社？批大小调大有什么风险？',
@@ -301,6 +341,46 @@ window.__ModuleLoader__.load({
       rulesWhitelist: 'I-class publisher whitelist',
       rulesOutput: 'Model output contract',
       rulesOutputBody: '{"passed": [], "rejected": [], "review": []} — passed carries a reason, rejected cites “rule N + evidence”, review states the doubt. Every book must appear in exactly one list; a book the model omits becomes review.',
+      ruleSetTitle: 'Rule set version',
+      ruleSetSourceFile: 'from the rule-set file in the repository',
+      ruleSetSourceSeed: 'built-in rules (the rule-set file could not be read)',
+      ruleSetUpdated: 'updated {date}',
+      ruleSetAuthor: 'kept by {name}',
+      ruleSetParams: 'Parameters: pages ≥ {minPages} · price ≤ {maxPrice} · reprint words {words}',
+      ruleSetCounts: '{classes} class rules · {content} content exclusions · {keywords} keyword hints · {whitelist} publishers',
+      ruleSetChanges: 'Change log',
+      ruleSetChangeFix: 'fix',
+      ruleSetChangeAdd: 'add',
+      ruleSetChangeRemove: 'remove',
+      feedbackTitle: 'Human feedback',
+      feedbackHint: 'What you changed the model\'s verdicts on. The share the model passed and you turned down is the precision of the “passed” verdict.',
+      feedbackAiPassed: 'Passed by the model',
+      feedbackReviewed: 'Reviewed by hand',
+      feedbackRejected: 'Turned down',
+      feedbackRate: 'rejection rate {rate}',
+      feedbackRuleHits: 'Rules that reject the most',
+      feedbackProfile: 'Publishers / classes of the books you turned down',
+      feedbackEmpty: 'No manual overrides yet. Once you override a verdict, the precision of the “passed” verdict and the most-rejected rules show up here.',
+      proposalsTitle: 'Rule proposals',
+      proposalsHint: 'Proposals are candidates only: the rule set is a file in the repository, so a human edits the file and commits it. Accepting a proposal shows a patch to copy.',
+      proposalsEmpty: 'No proposals yet. Filter the books in the data tab and press “File as rule issue”.',
+      proposalFile: 'File as rule issue',
+      proposalKindExcludeType: 'New exclusion type',
+      proposalKindLoosen: 'Loosen an existing rule',
+      proposalKindParam: 'Adjust a threshold',
+      proposalKindPriority: 'Adjust publisher / class priority',
+      proposalTextPlaceholder: 'How should the rule change? One or two examples help.',
+      proposalEvidence: 'Evidence: the {count} books the filter shows',
+      proposalSubmit: 'File proposal',
+      proposalCancel: 'Cancel',
+      proposalAccept: 'Accept',
+      proposalReject: 'Reject',
+      proposalStatusPending: 'To review',
+      proposalStatusAccepted: 'Accepted',
+      proposalStatusRejected: 'Rejected',
+      proposalPatch: 'Apply this to rules/rule-set.json and commit it:',
+      proposalFiled: 'Proposal filed',
+      proposalDecided: 'Review recorded',
       qaTitle: 'Ask about the rules and the design',
       qaHint: 'Answers are grounded in the rule text and this plugin’s implementation; anything the rules do not cover is stated plainly.',
       qaPlaceholder: 'e.g. why does class I keep only those publishers? what breaks when the batch grows?',
@@ -422,6 +502,35 @@ window.__ModuleLoader__.load({
       .bsx-page-btn { min-width:26px; text-align:center; padding:2px 8px; }
       .bsx-page-btn.active { background: var(--bsx-accent-soft); color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-brand-primary); font-weight:600; }
       .bsx-alert { border:1px solid var(--dsw-alias-border-l2); border-left:3px solid var(--dsw-alias-state-error-primary); background: var(--dsw-alias-bg-layer-1); border-radius:8px; padding:8px 10px; color: var(--dsw-alias-label-secondary); font-size:12px; white-space:pre-wrap; }
+      .bsx-notice { border:1px solid var(--dsw-alias-border-l2); border-left:3px solid var(--dsw-alias-state-success-primary); background: var(--dsw-alias-bg-layer-1); border-radius:8px; padding:8px 10px; color: var(--dsw-alias-label-secondary); font-size:12px; white-space:pre-wrap; }
+      .bsx-ruleset { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:baseline; margin:6px 0 2px; }
+      .bsx-ruleset-version { font-size:13px; font-weight:600; }
+      .bsx-ruleset-item { color: var(--bsx-faint); font-size:11.5px; }
+      .bsx-change { display:grid; grid-template-columns:auto 1fr; gap:8px; padding:6px 0; border-bottom:1px dashed var(--dsw-alias-border-l1); }
+      .bsx-change:last-child { border-bottom:none; }
+      .bsx-change-op { font-size:10.5px; padding:1px 6px; border-radius:6px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); height:fit-content; white-space:nowrap; }
+      .bsx-change-note { color: var(--dsw-alias-label-secondary); font-size:12px; }
+      .bsx-change-before { color: var(--bsx-faint); font-size:11.5px; margin-top:2px; }
+      .bsx-feedback-grid { display:flex; flex-wrap:wrap; gap:8px 18px; margin:8px 0 4px; }
+      .bsx-feedback-cell { display:flex; flex-direction:column; gap:1px; }
+      .bsx-feedback-n { font-size:17px; font-weight:600; font-variant-numeric:tabular-nums; }
+      .bsx-feedback-l { color: var(--bsx-faint); font-size:11px; }
+      .bsx-hit-row { display:flex; justify-content:space-between; gap:12px; padding:5px 0; border-bottom:1px dashed var(--dsw-alias-border-l1); font-size:12px; }
+      .bsx-hit-row:last-child { border-bottom:none; }
+      .bsx-hit-name { color: var(--dsw-alias-label-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+      .bsx-hit-n { color: var(--bsx-faint); font-variant-numeric:tabular-nums; white-space:nowrap; }
+      .bsx-proposal { padding:9px 0; border-bottom:1px dashed var(--dsw-alias-border-l1); }
+      .bsx-proposal:last-child { border-bottom:none; }
+      .bsx-proposal-head { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+      .bsx-proposal-kind { font-size:10.5px; padding:1px 7px; border-radius:6px; background: var(--bsx-accent-soft); color: var(--dsw-alias-label-primary); }
+      .bsx-proposal-status { font-size:10.5px; padding:1px 7px; border-radius:6px; border:1px solid var(--dsw-alias-border-l2); color: var(--dsw-alias-label-secondary); }
+      .bsx-proposal-text { font-size:12.5px; margin-top:5px; white-space:pre-wrap; word-break:break-word; }
+      .bsx-proposal-meta { color: var(--bsx-faint); font-size:11px; margin-top:4px; }
+      .bsx-proposal-actions { display:flex; gap:8px; margin-top:7px; align-items:center; }
+      .bsx-patch { margin:8px 0 0; padding:9px 11px; border-radius:8px; background: var(--dsw-alias-bg-layer-1); border:1px solid var(--dsw-alias-border-l1); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:11.5px; white-space:pre-wrap; word-break:break-word; max-height:260px; overflow:auto; }
+      .bsx-form { display:flex; flex-direction:column; gap:8px; margin-top:8px; }
+      .bsx-form-row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+      .bsx-textarea { width:100%; min-height:64px; box-sizing:border-box; padding:7px 9px; border-radius:8px; border:1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font-size:12.5px; font-family:inherit; resize:vertical; }
       .bsx-rule { display:grid; grid-template-columns:24px 1fr; gap:10px; padding:8px 0; border-bottom:1px dashed var(--dsw-alias-border-l1); }
       .bsx-rule:last-child { border-bottom:none; }
       .bsx-rule-n { color: var(--bsx-faint); font-size:11px; font-variant-numeric:tabular-nums; }
@@ -570,6 +679,17 @@ window.__ModuleLoader__.load({
     /** Status order for sorting: the books that need a human first. */
     const STATUS_ORDER = ['review', 'pending', 'failed', 'passed', 'rejected']
 
+    /** The kinds of rule proposal a librarian can file, and their labels. */
+    const PROPOSAL_KINDS = [
+      { id: 'exclude-type', label: 'proposalKindExcludeType' },
+      { id: 'loosen', label: 'proposalKindLoosen' },
+      { id: 'param', label: 'proposalKindParam' },
+      { id: 'priority', label: 'proposalKindPriority' },
+    ]
+
+    /** Dictionary key of a proposal kind. */
+    const PROPOSAL_KIND_KEYS = Object.fromEntries(PROPOSAL_KINDS.map((entry) => [entry.id, entry.label]))
+
     /**
      * Compare two books by one sortable column.
      * @param {string} key - the column key.
@@ -631,6 +751,8 @@ window.__ModuleLoader__.load({
       const [query, setQuery] = React.useState('')
       const [busy, setBusy] = React.useState('')
       const [error, setError] = React.useState('')
+      // A short confirmation line for actions that succeed (filed a proposal…).
+      const [notice, setNotice] = React.useState('')
       const [exporting, setExporting] = React.useState(false)
       const [messages, setMessages] = React.useState([])
       const [question, setQuestion] = React.useState('')
@@ -654,6 +776,12 @@ window.__ModuleLoader__.load({
       // The batch override panel: change every book the current filter shows.
       const [batchOpen, setBatchOpen] = React.useState(false)
       const [batchStatus, setBatchStatus] = React.useState('rejected')
+      // Rule proposals: candidates for the rule set, reviewed by a human.
+      const [proposals, setProposals] = React.useState([])
+      const [proposalOpen, setProposalOpen] = React.useState(false)
+      const [proposalKind, setProposalKind] = React.useState('exclude-type')
+      const [proposalText, setProposalText] = React.useState('')
+      const [proposalPatch, setProposalPatch] = React.useState('')
       const [now, setNow] = React.useState(() => Date.now())
       const [, setLocaleRevision] = React.useState(0)
       const fileRef = React.useRef(null)
@@ -788,6 +916,7 @@ window.__ModuleLoader__.load({
 
       const counts = summary?.counts ?? { total: 0, pending: 0, passed: 0, rejected: 0, review: 0, failed: 0 }
       const hits = summary?.hits
+      const feedback = summary?.feedback ?? null
 
       const visible = React.useMemo(() => {
         const needle = query.trim().toLowerCase()
@@ -927,12 +1056,52 @@ window.__ModuleLoader__.load({
         setBatchOpen(false)
       })
 
+      /** Re-read the filed rule proposals. */
+      const refreshProposals = React.useCallback(async () => {
+        const value = await call('proposals', {})
+        setProposals(Array.isArray(value?.proposals) ? value.proposals : [])
+      }, [])
+
+      /**
+       * File a rule proposal with the books the current filter shows as
+       * evidence. The rule set itself stays untouched: the proposal is a
+       * candidate a human reviews.
+       */
+      const fileProposal = () => guard('proposal', async () => {
+        const bookIds = visible.map((item) => item.id)
+        if (bookIds.length === 0) return
+        const value = await call('proposeRule', {
+          sessionId,
+          kind: proposalKind,
+          text: proposalText,
+          bookIds,
+        })
+        setProposals(Array.isArray(value?.proposals) ? value.proposals : [])
+        setProposalText('')
+        setProposalOpen(false)
+        setNotice(t('proposalFiled'))
+      })
+
+      /** Accept or reject a proposal; accepting shows the patch to apply. */
+      const decideProposal = (id, decision) => guard(`proposal:${id}`, async () => {
+        const value = await call('decideProposal', { sessionId, id, decision, comment: '' })
+        setProposals(Array.isArray(value?.proposals) ? value.proposals : [])
+        setProposalPatch(typeof value?.patch === 'string' ? value.patch : '')
+        setNotice(t('proposalDecided'))
+      })
+
+      /** Load the proposals the first time the rules tab is opened. */
+      React.useEffect(() => {
+        if (tab !== 'rules') return undefined
+        void refreshProposals().catch((failure) => setError(failure?.message ?? String(failure)))
+        return undefined
+      }, [tab, refreshProposals])
+
       /** Re-read the saved-list index; every import and judged batch adds one. */
       const refreshHistory = React.useCallback(async () => {
         const value = await call('history', {})
         setHistoryEntries(Array.isArray(value?.entries) ? value.entries : [])
       }, [])
-
       /** Show or hide the saved-list panel in place of the book table. */
       const toggleHistory = () => {
         const next = historyOpen !== true
@@ -1298,6 +1467,13 @@ window.__ModuleLoader__.load({
           disabled: visible.length === 0,
           onClick: () => setBatchOpen((open) => !open),
         }, t('batchChange')),
+        h('button', {
+          className: `bsx-btn${proposalOpen ? ' primary' : ''}`,
+          type: 'button',
+          title: t('proposalEvidence', { count: visible.length }),
+          disabled: visible.length === 0,
+          onClick: () => setProposalOpen((open) => !open),
+        }, t('proposalFile')),
         h('div', { className: 'bsx-row', style: { flex: 1, justifyContent: 'flex-end', minWidth: 320 } },
           h('input', { className: 'bsx-input', value: query, placeholder: t('search'), onChange: (event) => setQuery(event.target.value) }),
           h('span', { className: 'bsx-hint', title: exportHintText }, exportHintText),
@@ -1542,11 +1718,31 @@ window.__ModuleLoader__.load({
         h('button', { className: 'bsx-btn small', type: 'button', onClick: () => setBatchOpen(false) }, t('batchCancel')),
       )
 
+      const proposalBar = h('div', { className: 'bsx-batchbar', key: 'proposalbar', style: { flexDirection: 'column', alignItems: 'stretch' } },
+        h('div', { className: 'bsx-form-row' },
+          h('span', { className: 'bsx-hint' }, t('proposalEvidence', { count: visible.length })),
+          h('select', {
+            className: 'bsx-select',
+            value: proposalKind,
+            onChange: (event) => setProposalKind(event.target.value),
+          }, PROPOSAL_KINDS.map((entry) => h('option', { key: entry.id, value: entry.id }, t(entry.label)))),
+          h('button', { className: 'bsx-btn small primary', type: 'button', disabled: proposalText.trim() === '', onClick: fileProposal }, t('proposalSubmit')),
+          h('button', { className: 'bsx-btn small', type: 'button', onClick: () => setProposalOpen(false) }, t('proposalCancel')),
+        ),
+        h('textarea', {
+          className: 'bsx-textarea',
+          value: proposalText,
+          placeholder: t('proposalTextPlaceholder'),
+          onChange: (event) => setProposalText(event.target.value),
+        }),
+      )
+
       const dataPanel = h('div', { key: 'data', style: { display: 'flex', flexDirection: 'column', gap: 8, flex: 1, minHeight: 0 } },
         runBar,
         monitorOpen ? monitorBody : null,
         toolbar,
         batchOpen ? batchBar : null,
+        proposalOpen ? proposalBar : null,
         table,
       )
 
@@ -1580,6 +1776,107 @@ window.__ModuleLoader__.load({
       const rulesPanel = rules === null
         ? h('div', { className: 'bsx-hint' }, '…')
         : h('div', { key: 'rules', style: { display: 'flex', flexDirection: 'column', gap: 14 } },
+          h('section', { className: 'bsx-card' },
+            h('div', { className: 'bsx-card-title' }, t('ruleSetTitle')),
+            h('div', { className: 'bsx-ruleset' },
+              h('span', { className: 'bsx-ruleset-version' }, `v${rules.ruleSet?.version ?? 0}`),
+              h('span', { className: 'bsx-ruleset-item' }, rules.ruleSet?.source === 'file' ? t('ruleSetSourceFile') : t('ruleSetSourceSeed')),
+              rules.ruleSet?.updatedAt === '' ? null : h('span', { className: 'bsx-ruleset-item' }, t('ruleSetUpdated', { date: rules.ruleSet.updatedAt.slice(0, 10) })),
+              rules.ruleSet?.author === '' ? null : h('span', { className: 'bsx-ruleset-item' }, t('ruleSetAuthor', { name: rules.ruleSet.author })),
+            ),
+            h('div', { className: 'bsx-ruleset-item', style: { marginTop: '4px' } }, t('ruleSetParams', {
+              minPages: rules.ruleSet?.params?.minPages ?? 0,
+              maxPrice: rules.ruleSet?.params?.maxPrice ?? 0,
+              words: (rules.ruleSet?.params?.reprintWords ?? []).join('、'),
+            })),
+            h('div', { className: 'bsx-ruleset-item', style: { marginTop: '2px' } }, t('ruleSetCounts', {
+              classes: rules.ruleSet?.classRules ?? 0,
+              content: rules.ruleSet?.contentRules ?? 0,
+              keywords: rules.ruleSet?.keywords ?? 0,
+              whitelist: rules.ruleSet?.whitelist ?? 0,
+            })),
+            rules.ruleSet?.changes?.length > 0
+              ? h('div', {},
+                h('div', { className: 'bsx-card-title', style: { marginTop: 12 } }, t('ruleSetChanges')),
+                ...rules.ruleSet.changes.map((change, index) => h('div', { className: 'bsx-change', key: index },
+                  h('span', { className: 'bsx-change-op' }, change.op === 'add' ? t('ruleSetChangeAdd') : change.op === 'remove' ? t('ruleSetChangeRemove') : t('ruleSetChangeFix')),
+                  h('div', {},
+                    h('div', { className: 'bsx-change-note' }, change.note ?? ''),
+                    change.before === undefined ? null : h('div', { className: 'bsx-change-before' }, `${change.before} → ${Array.isArray(change.after) ? change.after.join('、') : change.after}`),
+                  ),
+                )),
+              )
+              : null,
+          ),
+          h('section', { className: 'bsx-card' },
+            h('div', { className: 'bsx-card-title' }, t('feedbackTitle')),
+            h('div', { className: 'bsx-hint', style: { margin: '4px 0 8px' } }, t('feedbackHint')),
+            (feedback?.reviewed ?? 0) === 0
+              ? h('div', { className: 'bsx-hint' }, t('feedbackEmpty'))
+              : h('div', {},
+                h('div', { className: 'bsx-feedback-grid' },
+                  h('div', { className: 'bsx-feedback-cell' },
+                    h('span', { className: 'bsx-feedback-n' }, String(feedback.aiPassed ?? 0)),
+                    h('span', { className: 'bsx-feedback-l' }, t('feedbackAiPassed')),
+                  ),
+                  h('div', { className: 'bsx-feedback-cell' },
+                    h('span', { className: 'bsx-feedback-n' }, String(feedback.reviewed ?? 0)),
+                    h('span', { className: 'bsx-feedback-l' }, t('feedbackReviewed')),
+                  ),
+                  h('div', { className: 'bsx-feedback-cell' },
+                    h('span', { className: 'bsx-feedback-n' }, String(feedback.manualRejected ?? 0)),
+                    h('span', { className: 'bsx-feedback-l' }, t('feedbackRejected')),
+                  ),
+                  h('div', { className: 'bsx-feedback-cell' },
+                    h('span', { className: 'bsx-feedback-n' }, `${Math.round((feedback.manualRejectionRate ?? 0) * 100)}%`),
+                    h('span', { className: 'bsx-feedback-l' }, t('feedbackRate', { rate: `${Math.round((feedback.manualRejectionRate ?? 0) * 100)}%` })),
+                  ),
+                ),
+                (feedback.ruleHits ?? []).length > 0
+                  ? h('div', { style: { marginTop: 10 } },
+                    h('div', { className: 'bsx-card-title' }, t('feedbackRuleHits')),
+                    ...feedback.ruleHits.map((hit) => h('div', { className: 'bsx-hit-row', key: hit.name },
+                      h('span', { className: 'bsx-hit-name' }, hit.name),
+                      h('span', { className: 'bsx-hit-n' }, String(hit.count)),
+                    )),
+                  )
+                  : null,
+                (feedback.manualProfile?.publishers ?? []).length > 0
+                  ? h('div', { style: { marginTop: 10 } },
+                    h('div', { className: 'bsx-card-title' }, t('feedbackProfile')),
+                    h('div', { style: { marginTop: 6 } }, feedback.manualProfile.publishers.map((hit) => h('span', { className: 'bsx-kw', key: hit.name }, `${hit.name} · ${hit.count}`))),
+                  )
+                  : null,
+              ),
+          ),
+          h('section', { className: 'bsx-card' },
+            h('div', { className: 'bsx-card-title' }, t('proposalsTitle')),
+            h('div', { className: 'bsx-hint', style: { margin: '4px 0 8px' } }, t('proposalsHint')),
+            proposals.length === 0
+              ? h('div', { className: 'bsx-hint' }, t('proposalsEmpty'))
+              : h('div', {}, ...proposals.map((proposal) => h('div', { className: 'bsx-proposal', key: proposal.id },
+                h('div', { className: 'bsx-proposal-head' },
+                  h('span', { className: 'bsx-proposal-kind' }, t(PROPOSAL_KIND_KEYS[proposal.kind] ?? 'proposalKindExcludeType')),
+                  h('span', { className: 'bsx-proposal-status' }, proposal.status === 'accepted' ? t('proposalStatusAccepted') : proposal.status === 'rejected' ? t('proposalStatusRejected') : t('proposalStatusPending')),
+                  h('span', { className: 'bsx-proposal-meta' }, proposal.author ?? ''),
+                ),
+                h('div', { className: 'bsx-proposal-text' }, proposal.text ?? ''),
+                h('div', { className: 'bsx-proposal-meta' }, `${t('proposalEvidence', { count: proposal.evidence?.bookIds?.length ?? 0 })}：${(proposal.evidence?.titles ?? []).slice(0, 3).join('、')}`),
+                proposal.profile?.publishers?.length > 0
+                  ? h('div', { className: 'bsx-proposal-meta' }, proposal.profile.publishers.map((hit) => `${hit.name}×${hit.count}`).join(' · '))
+                  : null,
+                proposal.status === 'pending'
+                  ? h('div', { className: 'bsx-proposal-actions' },
+                    h('button', { className: 'bsx-btn small primary', type: 'button', onClick: () => decideProposal(proposal.id, 'accepted') }, t('proposalAccept')),
+                    h('button', { className: 'bsx-btn small', type: 'button', onClick: () => decideProposal(proposal.id, 'rejected') }, t('proposalReject')),
+                  )
+                  : null,
+              ))),
+            proposalPatch === '' ? null : h('div', {},
+              h('div', { className: 'bsx-card-title', style: { marginTop: 12 } }, t('proposalPatch')),
+              h('pre', { className: 'bsx-patch' }, proposalPatch),
+            ),
+          ),
           h('section', { className: 'bsx-card' },
             h('div', { className: 'bsx-card-title' }, t('rulesPrefilter')),
             h('div', { className: 'bsx-hint', style: { margin: '4px 0 10px' } }, t('rulesPrefilterHint')),
@@ -1693,6 +1990,7 @@ window.__ModuleLoader__.load({
             statCard('statFailed', counts.failed ?? 0, 'failed'),
           ),
           error === '' ? null : h('div', { className: 'bsx-alert' }, error),
+          notice === '' ? null : h('div', { className: 'bsx-notice' }, notice),
           tab === 'data' ? (historyOpen ? historyPanel : dataPanel) : tab === 'rules' ? rulesPanel : qaPanel,
         ),
       )
