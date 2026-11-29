@@ -1134,7 +1134,7 @@ window.__ModuleLoader__.load({
 
       /** Re-read the filed rule proposals. */
       const refreshProposals = React.useCallback(async () => {
-        const value = await call('proposals', {})
+        const value = await call('listProposals', {})
         const list = Array.isArray(value?.proposals) ? value.proposals : []
         setProposals(list)
         // Nothing left to review: show the decided ones instead of an empty
