@@ -22,7 +22,7 @@ test('the rules panel shows the human feedback', () => {
 
 test('the rules panel lists the filed proposals and can review them', () => {
   assert.ok(/t\('proposalsTitle'\)/.test(source))
-  assert.ok(/proposals\.map\(\(proposal\)/.test(source))
+  assert.ok(/visibleProposals\.map\(\(proposal\)/.test(source))
   assert.ok(/decideProposal\(proposal\.id, 'accepted'\)/.test(source))
   assert.ok(/decideProposal\(proposal\.id, 'rejected'\)/.test(source))
   assert.ok(/t\('proposalPatch'\)/.test(source))
@@ -102,4 +102,22 @@ test('a long evidence list stops at a readable number and says so', () => {
 test('an old proposal filed with the whole filter says so', () => {
   assert.ok(/t\('proposalEvidenceLegacy'\)/.test(source))
   assert.ok(/details\.length === 0 && titles\.length > 0/.test(source))
+})
+
+test('a proposal can be withdrawn', () => {
+  assert.ok(/t\('proposalWithdraw'\)/.test(source))
+  assert.ok(/t\('proposalWithdrawConfirm'\)/.test(source))
+  assert.ok(/call\('deleteProposal', \{ sessionId, id \}\)/.test(source))
+  assert.ok(/setNotice\(t\('proposalWithdrawn'\)\)/.test(source))
+})
+
+test('the candidate area filters by status', () => {
+  assert.ok(/const PROPOSAL_FILTERS = \[/.test(source))
+  assert.ok(/proposalFilter === 'all'/.test(source))
+  assert.ok(/proposals\.filter\(\(entry\) => filter\.id === 'all' \|\| entry\.status === filter\.id\)/.test(source))
+  assert.ok(/label: 'proposalFilterAll'/.test(source))
+})
+
+test('filing the same proposal twice says it updated the old one', () => {
+  assert.ok(/value\?\.updated === true \? t\('proposalUpdated'\) : t\('proposalFiled'\)/.test(source))
 })

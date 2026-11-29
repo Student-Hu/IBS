@@ -206,6 +206,11 @@ window.__ModuleLoader__.load({
       proposalPatch: '采纳后请把下面这段改动写进 rules/rule-set.json，再提一次 commit：',
       proposalFiled: '提案已提交',
       proposalDecided: '审阅结果已记录',
+      proposalWithdraw: '撤回',
+      proposalWithdrawConfirm: '确认撤回？',
+      proposalWithdrawn: '提案已撤回，从候选区移除了。',
+      proposalUpdated: '已更新同内容的待审提案的证据（没有新增一条）。',
+      proposalFilterAll: '全部',
       qaTitle: '针对规则与设计提问',
       qaHint: '回答只依据规则原文与本插件的实现说明；规则没写到的地方会直接说「规则未覆盖」，不做编造。',
       qaPlaceholder: '例如：为什么 I 类只保留这 15 家出版社？批大小调大有什么风险？',
@@ -407,6 +412,11 @@ window.__ModuleLoader__.load({
       proposalPatch: 'Apply this to rules/rule-set.json and commit it:',
       proposalFiled: 'Proposal filed',
       proposalDecided: 'Review recorded',
+      proposalWithdraw: 'Withdraw',
+      proposalWithdrawConfirm: 'Confirm withdraw?',
+      proposalWithdrawn: 'The proposal was withdrawn and left the candidate area.',
+      proposalUpdated: 'Updated the evidence of the pending proposal with the same content (no new card was filed).',
+      proposalFilterAll: 'All',
       qaTitle: 'Ask about the rules and the design',
       qaHint: 'Answers are grounded in the rule text and this plugin’s implementation; anything the rules do not cover is stated plainly.',
       qaPlaceholder: 'e.g. why does class I keep only those publishers? what breaks when the batch grows?',
@@ -564,6 +574,11 @@ window.__ModuleLoader__.load({
       .bsx-proposal-text { font-size:12.5px; margin-top:5px; white-space:pre-wrap; word-break:break-word; }
       .bsx-proposal-meta { color: var(--bsx-faint); font-size:11px; margin-top:4px; }
       .bsx-proposal-actions { display:flex; gap:8px; margin-top:7px; align-items:center; }
+      .bsx-proposal-filters { display:flex; gap:6px; margin:2px 0 8px; flex-wrap:wrap; }
+      .bsx-proposal-filter { background: var(--dsw-alias-bg-layer-1); border:1px solid var(--dsw-alias-border-l2); border-radius:7px; padding:2px 9px; font-size:11px; color: var(--dsw-alias-label-secondary); cursor:pointer; }
+      .bsx-proposal-filter:hover { color: var(--dsw-alias-label-primary); }
+      .bsx-proposal-filter.active { color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-brand-primary); font-weight:500; }
+      .bsx-btn.danger { color: var(--dsw-alias-state-error-primary); border-color: var(--dsw-alias-state-error-primary); }
       .bsx-patch { margin:8px 0 0; padding:9px 11px; border-radius:8px; background: var(--dsw-alias-bg-layer-1); border:1px solid var(--dsw-alias-border-l1); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:11.5px; white-space:pre-wrap; word-break:break-word; max-height:260px; overflow:auto; }
       .bsx-form { display:flex; flex-direction:column; gap:8px; margin-top:8px; }
       .bsx-form-row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
@@ -736,6 +751,14 @@ window.__ModuleLoader__.load({
     /** How many evidence books the proposal list shows at once. */
     const EVIDENCE_SHOWN_MAX = 50
 
+    /** Which proposals the candidate area shows; pending comes first. */
+    const PROPOSAL_FILTERS = [
+      { id: 'pending', label: 'proposalStatusPending' },
+      { id: 'accepted', label: 'proposalStatusAccepted' },
+      { id: 'rejected', label: 'proposalStatusRejected' },
+      { id: 'all', label: 'proposalFilterAll' },
+    ]
+
     /**
      * Put a book title between 《》 — unless it already carries them, which
      * the imported lists often do.
@@ -844,6 +867,11 @@ window.__ModuleLoader__.load({
       const [evidence, setEvidence] = React.useState({})
       // Which proposals show their full evidence list.
       const [proposalExpanded, setProposalExpanded] = React.useState({})
+      // Which proposals the candidate area shows: pending by default, so
+      // accepted and rejected ones do not pile up in the way.
+      const [proposalFilter, setProposalFilter] = React.useState('pending')
+      // The proposal whose withdraw button was armed and waits for a second click.
+      const [proposalArmed, setProposalArmed] = React.useState('')
       const [now, setNow] = React.useState(() => Date.now())
       const [, setLocaleRevision] = React.useState(0)
       const fileRef = React.useRef(null)
@@ -998,6 +1026,12 @@ window.__ModuleLoader__.load({
         return [...visible].sort((left, right) => factor * compareBy(sortKey, left, right))
       }, [visible, sortKey, sortDir])
 
+      // The candidate area shows one status at a time; accepted and rejected
+      // proposals stay on file but out of the way.
+      const visibleProposals = React.useMemo(() => (proposalFilter === 'all'
+        ? proposals
+        : proposals.filter((entry) => entry.status === proposalFilter)), [proposals, proposalFilter])
+
       // Paging: the table shows one page at a time, the export keeps every row.
       const pageCount = Math.max(1, Math.ceil(sorted.length / pageSize))
       const currentPage = Math.min(page, pageCount)
@@ -1143,7 +1177,9 @@ window.__ModuleLoader__.load({
         setProposalText('')
         setProposalOpen(false)
         setEvidence({})
-        setNotice(t('proposalFiled'))
+        // Filing the same idea again updates the pending proposal instead of
+        // stacking a second card, so say which of the two happened.
+        setNotice(value?.updated === true ? t('proposalUpdated') : t('proposalFiled'))
       })
 
       /** Tick or untick one book as evidence. */
@@ -1177,6 +1213,23 @@ window.__ModuleLoader__.load({
         setProposalPatch(typeof value?.patch === 'string' ? value.patch : '')
         setNotice(t('proposalDecided'))
       })
+
+      /**
+       * Withdraw a proposal: the first click arms the button, the second one
+       * removes the proposal from the candidate area for good.
+       */
+      const withdrawProposal = (id) => {
+        if (proposalArmed !== id) {
+          setProposalArmed(id)
+          return
+        }
+        setProposalArmed('')
+        guard(`proposal:${id}`, async () => {
+          const value = await call('deleteProposal', { sessionId, id })
+          setProposals(Array.isArray(value?.proposals) ? value.proposals : [])
+          setNotice(t('proposalWithdrawn'))
+        })
+      }
 
       /** Load the proposals the first time the rules tab is opened. */
       React.useEffect(() => {
@@ -1972,9 +2025,16 @@ window.__ModuleLoader__.load({
           h('section', { className: 'bsx-card' },
             h('div', { className: 'bsx-card-title' }, t('proposalsTitle')),
             h('div', { className: 'bsx-hint', style: { margin: '4px 0 8px' } }, t('proposalsHint')),
-            proposals.length === 0
+            h('div', { className: 'bsx-proposal-filters' },
+              ...PROPOSAL_FILTERS.map((filter) => h('button', {
+                type: 'button',
+                className: `bsx-proposal-filter${proposalFilter === filter.id ? ' active' : ''}`,
+                onClick: () => setProposalFilter(filter.id),
+              }, `${t(filter.label)} ${proposals.filter((entry) => filter.id === 'all' || entry.status === filter.id).length}`)),
+            ),
+            visibleProposals.length === 0
               ? h('div', { className: 'bsx-hint' }, t('proposalsEmpty'))
-              : h('div', {}, ...proposals.map((proposal) => {
+              : h('div', {}, ...visibleProposals.map((proposal) => {
                 const details = Array.isArray(proposal.evidence?.details) ? proposal.evidence.details : []
                 const titles = Array.isArray(proposal.evidence?.titles) ? proposal.evidence.titles : []
                 const evidenceCount = proposal.evidence?.bookIds?.length ?? details.length
@@ -2021,6 +2081,13 @@ window.__ModuleLoader__.load({
                     h('button', { className: 'bsx-btn small', type: 'button', onClick: () => decideProposal(proposal.id, 'rejected') }, t('proposalReject')),
                   )
                   : null,
+                h('div', { className: 'bsx-proposal-actions' },
+                  h('button', {
+                    type: 'button',
+                    className: `bsx-btn small${proposalArmed === proposal.id ? ' danger' : ''}`,
+                    onClick: () => withdrawProposal(proposal.id),
+                  }, proposalArmed === proposal.id ? t('proposalWithdrawConfirm') : t('proposalWithdraw')),
+                ),
               )})),
             proposalPatch === '' ? null : h('div', {},
               h('div', { className: 'bsx-card-title', style: { marginTop: 12 } }, t('proposalPatch')),

@@ -218,3 +218,70 @@ test('the patch quotes a title that already carries 《》 only once', async () 
   }, {})
   assert.ok(!decided.patch.includes('《《'))
 })
+
+test('filing the same idea twice updates the pending proposal', async () => {
+  const { tools } = makeCtx()
+  const tool = tools[0]
+  await clearProposals()
+  const summary = await tool.execute({ action: 'sample' }, {})
+  const first = summary.items.slice(0, 2).map((item) => item.id)
+  const second = summary.items.slice(2, 4).map((item) => item.id)
+  const filed = await tool.execute({
+    action: 'propose_rule',
+    proposal_kind: 'exclude-type',
+    text: '排除区块链政务类书',
+    book_ids: first,
+  }, {})
+  assert.equal(filed.updated, false)
+  const again = await tool.execute({
+    action: 'propose_rule',
+    proposal_kind: 'exclude-type',
+    text: '排除区块链政务类书',
+    book_ids: second,
+  }, {})
+  // One card, not two: the pending proposal now carries the new evidence.
+  assert.equal(again.updated, true)
+  assert.equal(again.proposals.length, 1)
+  assert.equal(again.proposal.id, filed.proposal.id)
+  assert.deepEqual(again.proposal.evidence.bookIds, second)
+})
+
+test('a different text is a different proposal', async () => {
+  const { tools } = makeCtx()
+  const tool = tools[0]
+  await clearProposals()
+  const summary = await tool.execute({ action: 'sample' }, {})
+  const id = summary.items[0].id
+  await tool.execute({ action: 'propose_rule', proposal_kind: 'exclude-type', text: '排除甲类书', book_ids: [id] }, {})
+  await tool.execute({ action: 'propose_rule', proposal_kind: 'exclude-type', text: '排除乙类书', book_ids: [id] }, {})
+  const listed = await tool.execute({ action: 'proposals' }, {})
+  assert.equal(listed.proposals.length, 2)
+})
+
+test('a withdrawn proposal leaves the candidate area', async () => {
+  const { tools } = makeCtx()
+  const tool = tools[0]
+  await clearProposals()
+  const summary = await tool.execute({ action: 'sample' }, {})
+  const id = summary.items[0].id
+  const filed = await tool.execute({
+    action: 'propose_rule',
+    proposal_kind: 'exclude-type',
+    text: '这条要撤回',
+    book_ids: [id],
+  }, {})
+  const removed = await tool.execute({ action: 'delete_proposal', proposal_id: filed.proposal.id }, {})
+  assert.equal(removed.proposals.length, 0)
+  assert.equal(removed.removed.id, filed.proposal.id)
+  const stored = JSON.parse(await readFile(join(process.env.DSH_HOME, 'book-select', 'proposals.json'), 'utf8'))
+  assert.equal(stored.proposals.length, 0)
+})
+
+test('withdrawing an unknown proposal reports it', async () => {
+  const { tools } = makeCtx()
+  const tool = tools[0]
+  await assert.rejects(
+    () => tool.execute({ action: 'delete_proposal', proposal_id: 'prop-nope' }, {}),
+    /找不到提案/,
+  )
+})

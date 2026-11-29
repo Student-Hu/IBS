@@ -1140,11 +1140,35 @@ export function apply(ctx) {
         ruleSetVersion: ruleSetOf(ctx).version ?? 0,
       }
       const list = await readProposals()
+      // Filing the same idea twice must update the pending proposal instead of
+      // stacking another card in the candidate area.
+      const twin = list.find((entry) => entry.status === 'pending'
+        && entry.kind === kind
+        && String(entry.text ?? '').trim() === text)
+      if (twin !== undefined) {
+        twin.evidence = proposal.evidence
+        twin.profile = proposal.profile
+        twin.updatedAt = proposal.createdAt
+        twin.ruleSetVersion = proposal.ruleSetVersion
+        await writeProposals(list)
+        return { proposals: list, proposal: twin, updated: true }
+      }
       list.unshift(proposal)
       await writeProposals(list)
-      return { proposals: list, proposal }
+      return { proposals: list, proposal, updated: false }
     },
     listProposals: async () => ({ proposals: await readProposals(), path: PROPOSAL_FILE }),
+    // Withdraw a proposal the librarian filed: it leaves the candidate area
+    // entirely, unlike a rejection which stays on file as a review outcome.
+    deleteProposal: async (payload) => {
+      const id = String(payload.id ?? '').trim()
+      const list = await readProposals()
+      const index = list.findIndex((entry) => entry.id === id)
+      if (index < 0) throw new RequestError(404, 'not-found', `找不到提案：${id}`)
+      const [removed] = list.splice(index, 1)
+      await writeProposals(list)
+      return { proposals: list, removed }
+    },
     decideProposal: async (payload) => {
       const id = String(payload.id ?? '').trim()
       const decision = String(payload.decision ?? '').trim()
@@ -1229,8 +1253,8 @@ export function apply(ctx) {
       properties: {
         action: {
           type: 'string',
-          enum: ['status', 'import', 'sample', 'run', 'cancel', 'results', 'set_status', 'set_note', 'rules', 'history', 'load_history', 'delete_history', 'propose_rule', 'proposals', 'decide_proposal', 'ask', 'reset'],
-          description: 'status: session summary + books. import: load text/tsv/csv/json book list. sample: load the 12 demo records. run: screen books still pending, then retry failed ones. cancel: stop the running job. results: filtered verdict list. set_status: override one book. set_note: write the librarian\'s own note on one book. rules: rule documentation (the rule set version, its change log and the prompt). history: list saved lists. load_history: restore one saved list. delete_history: drop one saved list. propose_rule: file a rule proposal with evidence (the rule set itself is never edited by the plugin). proposals: list the filed proposals. decide_proposal: accept or reject a proposal (accepting returns a patch to apply by hand). ask: question about the rules or the design. reset: clear the session.',
+          enum: ['status', 'import', 'sample', 'run', 'cancel', 'results', 'set_status', 'set_note', 'rules', 'history', 'load_history', 'delete_history', 'propose_rule', 'proposals', 'decide_proposal', 'delete_proposal', 'ask', 'reset'],
+          description: 'status: session summary + books. import: load text/tsv/csv/json book list. sample: load the 12 demo records. run: screen books still pending, then retry failed ones. cancel: stop the running job. results: filtered verdict list. set_status: override one book. set_note: write the librarian\'s own note on one book. rules: rule documentation (the rule set version, its change log and the prompt). history: list saved lists. load_history: restore one saved list. delete_history: drop one saved list. propose_rule: file a rule proposal with evidence (the rule set itself is never edited by the plugin). proposals: list the filed proposals. decide_proposal: accept or reject a proposal (accepting returns a patch to apply by hand). delete_proposal: withdraw a proposal you filed (it leaves the candidate area). ask: question about the rules or the design. reset: clear the session.',
         },
         session_id: { type: 'string', description: 'Target list key. Defaults to the shared workbench list that the sidebar panel shows.' },
         text: { type: 'string', description: 'For import: pasted table text (TSV from Excel), CSV, or a JSON array of books.' },
@@ -1252,7 +1276,7 @@ export function apply(ctx) {
           enum: PROPOSAL_KINDS,
           description: 'For propose_rule: what the proposal asks for — exclude-type (a new content exclusion), loosen (relax an existing rule), param (a threshold), priority (publisher/class priority).',
         },
-        proposal_id: { type: 'string', description: 'For decide_proposal: the id of the proposal to review.' },
+        proposal_id: { type: 'string', description: 'For decide_proposal / delete_proposal: the id of the proposal.' },
         decision: { type: 'string', enum: ['accepted', 'rejected', 'pending'], description: 'For decide_proposal: the review outcome.' },
         comment: { type: 'string', description: 'For decide_proposal: the review note.' },
         author: { type: 'string', description: 'For propose_rule: who files the proposal.' },
@@ -1308,6 +1332,8 @@ export function apply(ctx) {
           return operations.listProposals(base)
         case 'decide_proposal':
           return operations.decideProposal({ ...base, id: args.proposal_id, decision: args.decision, comment: args.comment })
+        case 'delete_proposal':
+          return operations.deleteProposal({ ...base, id: args.proposal_id })
         case 'ask':
           return operations.ask({ ...base, question: args.question })
         case 'reset':

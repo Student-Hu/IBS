@@ -4,14 +4,14 @@
 
 ## 安装
 
-前置条件：Node.js ≥ 20，DeepSeek Harness（DSH）≥ 0.2.0（`package.json` 的 `engines.dsh` 已声明；版本不匹配时 DSH 会拒绝安装，可用 `dsh plugin --profile <profile> allow-version dsh-book-select@0.1.14 --dsh-version <你的版本> --accept-risk` 放行）。插件本体零第三方运行时依赖，只需把本包装进你的 DSH profile。
+前置条件：Node.js ≥ 20，DeepSeek Harness（DSH）≥ 0.2.0（`package.json` 的 `engines.dsh` 已声明；版本不匹配时 DSH 会拒绝安装，可用 `dsh plugin --profile <profile> allow-version dsh-book-select@0.1.15 --dsh-version <你的版本> --accept-risk` 放行）。插件本体零第三方运行时依赖，只需把本包装进你的 DSH profile。
 
 **方式一：安装 tarball（推荐给别人）**
 
-下载 `dsh-book-select-0.1.14.tgz` 后：
+下载 `dsh-book-select-0.1.15.tgz` 后：
 
 ```bash
-dsh plugin --profile <你的 profile> add <绝对路径>/dsh-book-select-0.1.14.tgz
+dsh plugin --profile <你的 profile> add <绝对路径>/dsh-book-select-0.1.15.tgz
 ```
 
 也可以在 GUI 的「插件」面板里，把 tarball 的**绝对路径**填进安装框。DSH 会把它按 `pnpm add file:...` 装进 profile，自动把本包追加进 `dsh.profile.bundles` 并加载它的 `cordis.patch.yml`——不需要手改 profile 的 patch 文件。装完重启 DSH，浏览器硬刷新（Ctrl+Shift+R）。
@@ -51,7 +51,7 @@ dsh plugin --profile <你的 profile> add github:<你的账号>/<仓库>
 9. 「导出 Excel」导出**同一个视图**的 `.xlsx` 真 Excel 文件（不是改名的 CSV）：表头加粗冻结、首行带筛选器、列宽按内容估算、价格等数字写成数值而不是文本，可以直接排序和筛选，也能再导入回来。表格内容与「导出 CSV」完全一致。
 10. 「历史」按钮：每次导入会存一份清单，之后每判完一批都会就地更新同一份存档（含尚未判完的书），所以中途停掉也不会丢已经判出的结果。点「历史」列出全部存档（文件名、更新时间、总数与各状态的个数），点「载入」把那一份连同判定结果一起恢复到工作台，点「删除」从磁盘移除。最多保留 40 份，旧的自动清理。
 11. 「规则说明」页列出全部硬规则（含本次命中数）、九类分类号规则、内容排除规则、I 类出版社白名单与敏感关键词，以及模型的输出契约；页面顶部还有**规则集版本**（v 号、来源文件、更新时间、条数与变更记录）、**人工反馈**（模型判通过多少本、人工复核多少本、其中否决多少本、否决率、被排除最多的规则）与**规则提案候选区**（见下）。
-12. **记为规则问题**：在书目表最左边的「证据」列勾上可疑的那几本（表头有「本页全选 / 清空勾选」），点工具条的「记为规则问题」，写下要解决什么、选类型（新增排除规则 / 放宽某条 / 调参数 / 优先某类），提交后提案进入「规则说明」页的候选区——**带证据（书名、判定依据与出版社画像）**，不直接改线上规则。审阅时点「采纳」会生成一段 markdown 补丁（该改 `rules/rule-set.json` 的哪一条），由人手动提交进仓库；点「驳回」只记意见。提案存在 `$DSH_HOME/book-select/proposals.json`。
+12. **记为规则问题**：在书目表最左边的「证据」列勾上可疑的那几本（表头有「本页全选 / 清空勾选」），点工具条的「记为规则问题」，写下要解决什么、选类型（新增排除规则 / 放宽某条 / 调参数 / 优先某类），提交后提案进入「规则说明」页的候选区——**带证据（书名、判定依据与出版社画像）**，不直接改线上规则。同一条想法再提一次只会**更新原来那条待审阅的提案**，不会重复堆卡片；候选区顶部按状态筛选（待审阅 / 已采纳 / 已驳回 / 全部），点提案上的「撤回」可以删掉自己提的那条。审阅时点「采纳」会生成一段 markdown 补丁（该改 `rules/rule-set.json` 的哪一条），由人手动提交进仓库；点「驳回」只记意见。提案存在 `$DSH_HOME/book-select/proposals.json`。
 13. 「设计问答」页可以问规则与实现的任何细节（为什么阈值是 500 元、批大小怎么选、再加一条规则要改哪里……）。回答只依据规则原文与本文档所述实现，规则没写到的地方会直说未覆盖。
 
 ## 批次监控
@@ -139,6 +139,8 @@ token 数字来自模型调用返回的 usage 块（DSH 的 llm 流在 `finish` 
 
 > 0.1.13 之前提交的提案，证据是「当时筛选出来的全部书」，候选区会标出来（建议驳回后按新方式重提）；书名本身带《》的不会再被套第二层《》。
 
+**同一条想法只会有一条提案**：再提一次**类型和正文都一样**的提案，插件会**更新原来那条待审阅的提案**（换掉证据、补上时间），而不是新开一条——候选区里也就不会出现「同一个问题提了三遍」。候选区顶部按状态筛选（待审阅 / 已采纳 / 已驳回 / 全部），驳回或采纳过的提案默认不再挡在待审阅列表里；点提案上的「撤回」可以把自己提的那条删掉（要再点一次确认）。
+
 **插件永远不会直接改线上规则**：采纳只是生成一段 markdown 补丁（该往 `rules/rule-set.json` 加哪一条、改什么），由人手动提交进仓库、提版本。提案文件在 `$DSH_HOME/book-select/proposals.json`。
 
 ## 扩展
@@ -168,7 +170,7 @@ locale/*.json       插件卡片标题与描述（中英）
 - **宿主与浏览器怎么通信**：Host 半边在 `/book-select/api` 挂一个 prefix 路由，只接受 POST，先用 `connection.requestRejection` 做同源检查，再按路径尾段分派到 `operations` 表。UI 用同源 `fetch` 调同一张表，所以界面与工具的行为不会分叉。
 - **导出**：CSV 在浏览器侧拼好下载（带 BOM，Excel 不乱码）；`.xlsx` 由浏览器把当前视图的表头与行交给 Host 的 `exportXlsx`，Host 用 `lib/xlsx.js` 打包成 ZIP + OOXML 的真 Excel 文件（表头加粗冻结、首行筛选器、数字写成数值、列宽按内容估算），再把字节 base64 回传，浏览器下载。之所以绕这一圈：ZIP 容器要 CRC-32 与 deflate，只有 Host 侧有 zlib。
 - **模型调用**：走 `ctx.llm.stream()`，模型取 `agentDefaultModel.currentSelection()`（即当前会话选的模型），判定 `temperature: 0`、`maxTokens: 16000`（推理模型的思考也吃这份预算，太小会整批空返回，此时会按 `/没有返回任何文本|JSON/` 判定为可恢复错误并自动对半拆批重试，最多 3 层）；限流（失败码 `RATE_LIMIT`）不拆批，而是退避后重试同一批，最多 3 次；问答 `temperature: 0.2`、`maxTokens: 2600`，并限制默认 400 字以内以免被截断。`lib/screening.js` 还会把每次调用推来的 usage 块与当前阶段（调用/解析/退避/拆批）通过 `onUsage` / `onStage` 回调报给 Host，Host 据此写出批次报告。
-- **给 Agent 的工具**：`book_select`，参数与 HTTP 接口一一对应（`action` 取 `status/import/sample/run/cancel/results/set_status/set_note/rules/history/load_history/delete_history/propose_rule/proposals/decide_proposal/ask/reset`）。默认操作与侧边栏面板同一个清单（键 `workbench`），所以“帮我把这份书单筛一遍”这类话，Agent 直接调工具即可，界面上会看到同一份结果。`set_status` 可以一次改一本（`book_id`），也可以一次改一批（`book_ids` 传 id 数组）——面板上的「批量改判」走的就是同一个接口。`propose_rule` / `proposals` / `decide_proposal` 让 Agent 也能提规则提案、列出候选、给出采纳或驳回意见。
+- **给 Agent 的工具**：`book_select`，参数与 HTTP 接口一一对应（`action` 取 `status/import/sample/run/cancel/results/set_status/set_note/rules/history/load_history/delete_history/propose_rule/proposals/decide_proposal/delete_proposal/ask/reset`）。默认操作与侧边栏面板同一个清单（键 `workbench`），所以“帮我把这份书单筛一遍”这类话，Agent 直接调工具即可，界面上会看到同一份结果。`set_status` 可以一次改一本（`book_id`），也可以一次改一批（`book_ids` 传 id 数组）——面板上的「批量改判」走的就是同一个接口。`propose_rule` / `proposals` / `decide_proposal` / `delete_proposal` 让 Agent 也能提规则提案、列出候选、给出采纳或驳回意见，或撤回自己提的那条。
 - **状态放哪**：当前工作清单在 Host 进程内存里，按清单键（UI 固定 `workbench`）存。存档另存为 JSON 文件：每份清单一个文件，放在 `$DSH_HOME/book-select/history/<id>.json`（默认 `C:\Users\<你>\.dsh\book-select\history`），导入时写一次、每批判定后再写一次、人工改判与批注也写，最多保留 40 份。插件重载会丢掉内存里的当前清单，但历史存档还在，点「历史」载入即可继续。
 - **配色与可读性**：面板只使用主题自带的 `--dsw-alias-*` 令牌，次要文字一律取不透明的 `--dsw-alias-label-secondary`（不要用 `color-mix(..., transparent)` 混出半透明——那会把亮色主题下的对比度压到 3.6:1，达不到 WCAG AA 的 4.5:1）。「判定依据」是这一列的主要内容，用正文色 `--dsw-alias-label-primary` + 12px / 1.5 行高；责任者、来源、预筛提示等配角信息用次要色 + 11.5px。
 
@@ -187,4 +189,6 @@ locale/*.json       插件卡片标题与描述（中英）
 - 规则提案只是候选：插件不会替人改线上规则，采纳后要自己把补丁提交进仓库并升规则集版本号；提案文件存在本机 `$DSH_HOME/book-select/proposals.json`，换机器不会同步。
 - 提案的证据必须**在书目表里勾选**，一次最多 200 本（超了插件会拒绝）；只有前 50 本会带上判定依据与来源，再多就只留书名——想看更多证据就少勾几本、分批提。
 - 候选区里一次最多列出 50 本证据，其余只显示「还有 N 本未显示」；0.1.13 之前提交的提案会标出「证据是旧版按筛选结果整体生成的」，这类旧提案建议驳回后按新方式重提。
+- 同一条提案（类型 + 正文相同）再次提交会**更新**原来那条待审阅的提案；已采纳或已驳回的提案不会被改写，需要提新的一条。
+- 撤回会**真的删掉**提案文件里的那条记录（没有回收站），撤回前会要求再点一次确认。
 - 人工反馈的统计只覆盖**当前这份清单**（载入历史清单时会一并恢复）；否决率要攒够人工改判才有意义，没改判时是 0。
