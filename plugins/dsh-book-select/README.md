@@ -4,14 +4,14 @@
 
 ## 安装
 
-前置条件：Node.js ≥ 20，DeepSeek Harness（DSH）≥ 0.2.0（`package.json` 的 `engines.dsh` 已声明；版本不匹配时 DSH 会拒绝安装，可用 `dsh plugin --profile <profile> allow-version dsh-book-select@0.1.13 --dsh-version <你的版本> --accept-risk` 放行）。插件本体零第三方运行时依赖，只需把本包装进你的 DSH profile。
+前置条件：Node.js ≥ 20，DeepSeek Harness（DSH）≥ 0.2.0（`package.json` 的 `engines.dsh` 已声明；版本不匹配时 DSH 会拒绝安装，可用 `dsh plugin --profile <profile> allow-version dsh-book-select@0.1.14 --dsh-version <你的版本> --accept-risk` 放行）。插件本体零第三方运行时依赖，只需把本包装进你的 DSH profile。
 
 **方式一：安装 tarball（推荐给别人）**
 
-下载 `dsh-book-select-0.1.13.tgz` 后：
+下载 `dsh-book-select-0.1.14.tgz` 后：
 
 ```bash
-dsh plugin --profile <你的 profile> add <绝对路径>/dsh-book-select-0.1.13.tgz
+dsh plugin --profile <你的 profile> add <绝对路径>/dsh-book-select-0.1.14.tgz
 ```
 
 也可以在 GUI 的「插件」面板里，把 tarball 的**绝对路径**填进安装框。DSH 会把它按 `pnpm add file:...` 装进 profile，自动把本包追加进 `dsh.profile.bundles` 并加载它的 `cordis.patch.yml`——不需要手改 profile 的 patch 文件。装完重启 DSH，浏览器硬刷新（Ctrl+Shift+R）。
@@ -135,7 +135,9 @@ token 数字来自模型调用返回的 usage 块（DSH 的 llm 流在 `finish` 
 | `profile` | 证据书的出版社 / 分类号 Top（自动生成） |
 | `status` | `pending` → `accepted` / `rejected`，附审阅意见 |
 
-**证据是显式勾选的**：书目表最左边有一列「证据」，勾上要引用的书（表头有「本页全选 / 清空勾选」），再点工具条的「记为规则问题」。这样提案里的每本书都是你亲手挑的，审的人能一眼看出「这条提案说的是哪几本书」；候选区里也会把每本书的**判定依据**一起列出来，超过 3 本可以展开。类型标签带标记与底色（排除 / 放宽 / 调参 / 优先各一种），扫一眼就能分清。
+**证据是显式勾选的**：书目表最左边有一列「证据」，勾上要引用的书（表头有「本页全选 / 清空勾选」），再点工具条的「记为规则问题」。这样提案里的每本书都是你亲手挑的，审的人能一眼看出「这条提案说的是哪几本书」；候选区里也会把每本书的**判定依据**一起列出来，超过 3 本可以展开（一次最多显示 50 本，更多的会提示还剩多少）。类型标签带标记与底色（排除 / 放宽 / 调参 / 优先各一种），扫一眼就能分清。
+
+> 0.1.13 之前提交的提案，证据是「当时筛选出来的全部书」，候选区会标出来（建议驳回后按新方式重提）；书名本身带《》的不会再被套第二层《》。
 
 **插件永远不会直接改线上规则**：采纳只是生成一段 markdown 补丁（该往 `rules/rule-set.json` 加哪一条、改什么），由人手动提交进仓库、提版本。提案文件在 `$DSH_HOME/book-select/proposals.json`。
 
@@ -184,4 +186,5 @@ locale/*.json       插件卡片标题与描述（中英）
 - 规则集文件（`rules/rule-set.json`）缺失或损坏时，插件回退到内置种子规则并在「规则说明」页标明来源是「内置」，此时改动规则集不会生效。
 - 规则提案只是候选：插件不会替人改线上规则，采纳后要自己把补丁提交进仓库并升规则集版本号；提案文件存在本机 `$DSH_HOME/book-select/proposals.json`，换机器不会同步。
 - 提案的证据必须**在书目表里勾选**，一次最多 200 本（超了插件会拒绝）；只有前 50 本会带上判定依据与来源，再多就只留书名——想看更多证据就少勾几本、分批提。
+- 候选区里一次最多列出 50 本证据，其余只显示「还有 N 本未显示」；0.1.13 之前提交的提案会标出「证据是旧版按筛选结果整体生成的」，这类旧提案建议驳回后按新方式重提。
 - 人工反馈的统计只覆盖**当前这份清单**（载入历史清单时会一并恢复）；否决率要攒够人工改判才有意义，没改判时是 0。

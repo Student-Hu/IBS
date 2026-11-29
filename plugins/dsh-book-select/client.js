@@ -186,6 +186,8 @@ window.__ModuleLoader__.load({
       proposalEvidenceSelected: '证据：已勾选的 {count} 本',
       proposalEvidenceNone: '先在表格左边的「证据」列里勾选要引用的书',
       proposalEvidenceCount: '证据 {count} 本',
+      proposalEvidenceMore: '还有 {count} 本未显示',
+      proposalEvidenceLegacy: '这条提案的证据是旧版按筛选结果整体生成的，建议驳回后按新方式重提。',
       proposalShowAll: '展开全部 {count} 本',
       proposalShowLess: '收起',
       proposalReasonLabel: '判定依据',
@@ -385,6 +387,8 @@ window.__ModuleLoader__.load({
       proposalEvidenceSelected: 'Evidence: the {count} books you ticked',
       proposalEvidenceNone: 'Tick the books that back the proposal in the “Evidence” column first',
       proposalEvidenceCount: '{count} books of evidence',
+      proposalEvidenceMore: '{count} more not shown',
+      proposalEvidenceLegacy: 'The evidence of this proposal was filed by the old flow (the whole filtered list). Reject it and file it again with the books you tick.',
       proposalShowAll: 'Show all {count}',
       proposalShowLess: 'Show less',
       proposalReasonLabel: 'Verdict',
@@ -728,6 +732,21 @@ window.__ModuleLoader__.load({
 
     /** How many evidence books a proposal may point at (the host enforces it too). */
     const EVIDENCE_MAX = 200
+
+    /** How many evidence books the proposal list shows at once. */
+    const EVIDENCE_SHOWN_MAX = 50
+
+    /**
+     * Put a book title between 《》 — unless it already carries them, which
+     * the imported lists often do.
+     * @param {string} title - the raw title.
+     * @returns {string} the quoted title.
+     */
+    const quoteTitle = (title) => {
+      const text = String(title ?? '').trim()
+      if (text === '') return ''
+      return text.startsWith('《') ? text : `《${text}》`
+    }
 
     /**
      * Compare two books by one sortable column.
@@ -1960,13 +1979,16 @@ window.__ModuleLoader__.load({
                 const titles = Array.isArray(proposal.evidence?.titles) ? proposal.evidence.titles : []
                 const evidenceCount = proposal.evidence?.bookIds?.length ?? details.length
                 const expanded = proposalExpanded[proposal.id] === true
-                const shownDetails = expanded ? details : details.slice(0, 3)
-                const shownTitles = expanded ? titles : titles.slice(0, 3)
+                const total = details.length > 0 ? details.length : titles.length
+                const shownCount = expanded ? Math.min(total, EVIDENCE_SHOWN_MAX) : Math.min(total, 3)
+                const hiddenCount = Math.max(0, total - shownCount)
+                const shownDetails = details.slice(0, shownCount)
+                const shownTitles = titles.slice(0, shownCount)
                 const evidenceText = shownDetails.length > 0
                   ? shownDetails.map((entry) => (entry.reason
-                    ? `《${entry.title}》（${entry.reason}）`
-                    : `《${entry.title}》`)).join('、')
-                  : shownTitles.map((title) => `《${title}》`).join('、')
+                    ? `${quoteTitle(entry.title)}（${entry.reason}）`
+                    : quoteTitle(entry.title))).join('、')
+                  : shownTitles.map((title) => quoteTitle(title)).join('、')
                 return h('div', { className: 'bsx-proposal', key: proposal.id },
                 h('div', { className: 'bsx-proposal-head' },
                   h('span', { className: `bsx-proposal-kind ${proposal.kind ?? 'exclude-type'}` },
@@ -1977,6 +1999,12 @@ window.__ModuleLoader__.load({
                 ),
                 h('div', { className: 'bsx-proposal-text' }, proposal.text ?? ''),
                 h('div', { className: 'bsx-proposal-meta' }, `${t('proposalEvidenceCount', { count: evidenceCount })}：${evidenceText}`),
+                hiddenCount > 0
+                  ? h('div', { className: 'bsx-proposal-meta' }, t('proposalEvidenceMore', { count: hiddenCount }))
+                  : null,
+                details.length === 0 && titles.length > 0
+                  ? h('div', { className: 'bsx-proposal-meta' }, t('proposalEvidenceLegacy'))
+                  : null,
                 evidenceCount > 3
                   ? h('button', {
                     type: 'button',

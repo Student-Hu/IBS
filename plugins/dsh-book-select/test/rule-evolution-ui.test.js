@@ -85,3 +85,21 @@ test('each proposal kind carries its own mark and tint', () => {
   assert.ok(/\.bsx-proposal-kind\.param/.test(source))
   assert.ok(/\.bsx-proposal-kind\.priority/.test(source))
 })
+
+test('a title is only wrapped in 《》 once', () => {
+  assert.ok(/const quoteTitle = \(title\) =>/.test(source))
+  assert.ok(/text\.startsWith\('《'\) \? text : `《\$\{text\}》`/.test(source))
+  assert.ok(/quoteTitle\(entry\.title\)/.test(source))
+  assert.ok(/quoteTitle\(title\)/.test(source))
+})
+
+test('a long evidence list stops at a readable number and says so', () => {
+  assert.ok(/const EVIDENCE_SHOWN_MAX = 50/.test(source))
+  assert.ok(/Math\.min\(total, EVIDENCE_SHOWN_MAX\)/.test(source))
+  assert.ok(/t\('proposalEvidenceMore', \{ count: hiddenCount \}\)/.test(source))
+})
+
+test('an old proposal filed with the whole filter says so', () => {
+  assert.ok(/t\('proposalEvidenceLegacy'\)/.test(source))
+  assert.ok(/details\.length === 0 && titles\.length > 0/.test(source))
+})

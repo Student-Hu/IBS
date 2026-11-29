@@ -492,9 +492,21 @@ function profileOf(books) {
 }
 
 /**
- * Turn an accepted proposal into a patch a librarian can review and apply by
- * hand. The plugin never edits the live rule set itself: the rule set is a
- * document in the repository, and changing it is a reviewed act.
+ * Put a book title between 《》 — unless it already carries them, which the
+ * imported lists often do.
+ * @param {string} title - the raw title.
+ * @returns {string} the quoted title.
+ */
+function quoteTitle(title) {
+  const text = String(title ?? '').trim()
+  if (text === '') return ''
+  return text.startsWith('《') ? text : `《${text}》`
+}
+
+/**
+ * Build the markdown patch a reviewer copies into the rule set file. The
+ * plugin never edits the live rule set itself: the rule set is a document in
+ * the repository, and changing it is a reviewed act.
  * @param {object} proposal - the accepted proposal.
  * @param {object} ruleSet - the rule set the proposal was filed against.
  * @returns {string} a markdown patch.
@@ -522,9 +534,9 @@ function proposalPatch(proposal, ruleSet) {
   const evidence = details.length > 0
     ? details.slice(0, 8).map((entry) => {
       const verdict = String(entry.reason ?? '').trim()
-      return `《${entry.title}》${verdict === '' ? '' : `（${verdict}）`}`
+      return `${quoteTitle(entry.title)}${verdict === '' ? '' : `（${verdict}）`}`
     }).join('、')
-    : (proposal.evidence?.titles ?? []).slice(0, 8).map((title) => `《${title}》`).join('、')
+    : (proposal.evidence?.titles ?? []).slice(0, 8).map((title) => quoteTitle(title)).join('、')
   return `# 规则提案 ${proposal.id}
 
 - 类型：${kind}（${heading}）

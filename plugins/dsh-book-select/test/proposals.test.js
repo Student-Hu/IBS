@@ -198,3 +198,23 @@ test('a proposal cannot carry an endless list of evidence', async () => {
     /一次最多 200 本证据/,
   )
 })
+
+test('the patch quotes a title that already carries 《》 only once', async () => {
+  const { tools } = makeCtx()
+  const tool = tools[0]
+  const summary = await tool.execute({ action: 'sample' }, {})
+  const id = summary.items[0].id
+  const filed = await tool.execute({
+    action: 'propose_rule',
+    proposal_kind: 'exclude-type',
+    text: '排除这类书',
+    book_ids: [id],
+  }, {})
+  // The patch must not write 《《…》》.
+  const decided = await tool.execute({
+    action: 'decide_proposal',
+    proposal_id: filed.proposal.id,
+    decision: 'accepted',
+  }, {})
+  assert.ok(!decided.patch.includes('《《'))
+})
