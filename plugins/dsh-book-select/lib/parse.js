@@ -13,17 +13,15 @@
 
 import { inflateRawSync } from 'node:zlib'
 import { prefilterBooks } from './rules.js'
-import { loadRuleSet } from './ruleset.js'
+import { activeRuleSet } from './localrules.js'
 
 /**
- * The rule set used by the hard prefilter. Loaded once per process; the file
- * ships with the package, so this only fails when the package is broken.
+ * The rule set used by the hard prefilter: the user's local overlay when it
+ * exists, otherwise the baseline shipped with the package.
  * @returns {object} the active rule set.
  */
-let cachedRuleSet = null
 function ruleSetOf() {
-  if (cachedRuleSet === null) cachedRuleSet = loadRuleSet()
-  return cachedRuleSet
+  return activeRuleSet()
 }
 
 /** Header aliases, matched after {@link normalizeHeader}. */

@@ -25,21 +25,30 @@ import {
   countPrefilterHits,
 } from './lib/rules.js'
 import { importBooks, sampleBooks } from './lib/parse.js'
-import { loadRuleSet, renderPrompt, ruleSetSummary } from './lib/ruleset.js'
+import { renderPrompt, ruleSetSummary } from './lib/ruleset.js'
+import {
+  activeRuleSet,
+  baseRuleSet,
+  invalidateRuleSet,
+  localRulesSummary,
+  readLocalRules,
+  rollbackLocalRules as rollbackLocalRuleFile,
+  writeLocalRules,
+} from './lib/localrules.js'
+import { analyzeProposals } from './lib/ruleanalysis.js'
+import { applyOperations, describeOperations } from './lib/ruleplan.js'
 import { createCooldownGate, runPool, splitBatches } from './lib/scheduler.js'
 import { answerDesignQuestion, modelLabel, normalizeNo, screenBatch } from './lib/screening.js'
 import { buildXlsx } from './lib/xlsx.js'
 
 /**
- * The active rule set, read once from `rules/rule-set.json`. A broken file
- * falls back to the built-in rules, so screening never stops working.
+ * The rule set in force: the user's local overlay when it exists, otherwise the
+ * baseline shipped with the plugin.
  * @param {object} [ctx] - plugin context, for the logger.
  * @returns {object} the rule set every decision reads from.
  */
-let cachedRuleSet = null
 function ruleSetOf(ctx) {
-  if (cachedRuleSet === null) cachedRuleSet = loadRuleSet(ctx?.logger)
-  return cachedRuleSet
+  return activeRuleSet(ctx?.logger)
 }
 
 /** Loader identity (must equal the package name). */
@@ -983,6 +992,8 @@ export function apply(ctx) {
       sample: '内置示例：12 条记录，覆盖页码、价格、影印、I 类白名单、关键词与语义判定各条路径。',
       // The rule set as data: version, change log and the counts the panel shows.
       ruleSet: ruleSetSummary(ruleSet),
+      // The user's own overlay, when they have one.
+      local: localRulesSummary(ruleSet, baseRuleSet(ctx?.logger)),
     }
   }
 
@@ -1118,6 +1129,115 @@ export function apply(ctx) {
       const patch = decision === 'accepted' ? proposalPatch(proposal, ruleSetOf(ctx)) : ''
       return { proposals: list, proposal, patch }
     },
+    // The local rule overlay: the librarian's own edits, kept next to the
+    // session instead of inside the package. The baseline stays read-only.
+    localRules: async () => {
+      const active = ruleSetOf(ctx)
+      const base = baseRuleSet(ctx?.logger)
+      return localRulesSummary(active, base)
+    },
+    // Ask the model for a change plan. It only reads; nothing is written until
+    // a librarian confirms the diff.
+    analyzeProposal: async (payload) => {
+      const ids = Array.isArray(payload.proposalIds) ? payload.proposalIds.map((value) => String(value)) : []
+      if (ids.length === 0) throw new RequestError(400, 'missing-proposal', '请先选择要分析的提案。')
+      const list = await readProposals()
+      const wanted = new Set(ids)
+      const proposals = list.filter((entry) => wanted.has(entry.id))
+      if (proposals.length === 0) throw new RequestError(404, 'not-found', '找不到提案。')
+      const ruleSet = ruleSetOf(ctx)
+      const plan = await analyzeProposals(ctx, { proposals, ruleSet })
+      const diff = describeOperations(ruleSet, plan.operations)
+      return {
+        proposals,
+        analysis: plan.analysis,
+        operations: plan.operations,
+        rejected: plan.rejected,
+        diff,
+      }
+    },
+    // Write the confirmed plan into the local overlay.
+    applyProposalPlan: async (payload) => {
+      const id = String(payload.proposalId ?? '').trim()
+      const list = await readProposals()
+      const proposal = list.find((entry) => entry.id === id)
+      if (proposal === undefined) throw new RequestError(404, 'not-found', `找不到提案：${id}`)
+      const ruleSet = ruleSetOf(ctx)
+      const result = applyOperations(ruleSet, Array.isArray(payload.operations) ? payload.operations : [])
+      if (result.applied.length === 0) {
+        throw new RequestError(400, 'empty-plan', '没有可应用的改动：请先让模型给出方案并确认。')
+      }
+      const author = String(payload.author ?? '').trim() || '馆员'
+      const at = new Date().toISOString()
+      // The overlay keeps its own change log: the baseline's history belongs to
+      // the baseline, and mixing the two would make "local edits" unreadable.
+      const localChanges = ruleSet.source === 'local' ? [...(ruleSet.changes ?? [])] : []
+      const next = {
+        version: (ruleSet.version ?? 0) + 1,
+        updatedAt: at,
+        author,
+        note: String(ruleSet.note ?? ''),
+        changes: [
+          ...localChanges,
+          ...result.applied.map((entry) => ({
+            at,
+            author,
+            op: entry.op.op,
+            label: entry.label,
+            before: entry.before,
+            after: entry.after,
+          })),
+        ],
+        params: { ...result.ruleSet.params },
+        whitelist: [...result.ruleSet.whitelist],
+        keywords: [...result.ruleSet.keywords],
+        classRules: result.ruleSet.classRules.map((entry) => ({ ...entry })),
+        contentRules: result.ruleSet.contentRules.map((entry) => ({ ...entry })),
+        baseVersion: baseRuleSet(ctx?.logger).version ?? 0,
+      }
+      writeLocalRules(next, ctx?.logger)
+      invalidateRuleSet()
+      return {
+        local: localRulesSummary(activeRuleSet(ctx?.logger), baseRuleSet(ctx?.logger)),
+        applied: result.applied,
+        rejected: result.rejected,
+        proposal,
+      }
+    },
+    // Undo the last local change: the previous overlay is kept as a backup.
+    rollbackLocalRules: async () => {
+      const ok = rollbackLocalRuleFile(ctx?.logger)
+      if (!ok) throw new RequestError(400, 'no-backup', '没有可回滚的本地规则版本。')
+      invalidateRuleSet()
+      return {
+        local: localRulesSummary(activeRuleSet(ctx?.logger), baseRuleSet(ctx?.logger)),
+        rolledBack: true,
+      }
+    },
+    // Re-anchor the overlay on the current baseline after the package was
+    // upgraded. The old overlay is backed up before it is replaced.
+    rebuildLocalRules: async () => {
+      const base = baseRuleSet(ctx?.logger)
+      const next = {
+        version: (base.version ?? 0) + 1,
+        updatedAt: new Date().toISOString(),
+        author: '馆员',
+        note: String(base.note ?? ''),
+        changes: [],
+        params: { ...base.params },
+        whitelist: [...base.whitelist],
+        keywords: [...base.keywords],
+        classRules: base.classRules.map((entry) => ({ ...entry })),
+        contentRules: base.contentRules.map((entry) => ({ ...entry })),
+        baseVersion: base.version ?? 0,
+      }
+      writeLocalRules(next, ctx?.logger)
+      invalidateRuleSet()
+      return {
+        local: localRulesSummary(activeRuleSet(ctx?.logger), baseRuleSet(ctx?.logger)),
+        rebuilt: true,
+      }
+    },
     history: async (payload) => listHistory(),
     loadHistory: (payload) => loadHistory(stateFor(payload.sessionId), payload),
     deleteHistory: (payload) => deleteHistory(stateFor(payload.sessionId), payload),
@@ -1182,8 +1302,8 @@ export function apply(ctx) {
       properties: {
         action: {
           type: 'string',
-          enum: ['status', 'import', 'sample', 'run', 'cancel', 'results', 'set_status', 'set_note', 'rules', 'history', 'load_history', 'delete_history', 'propose_rule', 'proposals', 'decide_proposal', 'delete_proposal', 'ask', 'reset'],
-          description: 'status: session summary + books. import: load text/tsv/csv/json book list. sample: load the 12 demo records. run: screen books still pending, then retry failed ones. cancel: stop the running job. results: filtered verdict list. set_status: override one book. set_note: write the librarian\'s own note on one book. rules: rule documentation (the rule set version, its change log and the prompt). history: list saved lists. load_history: restore one saved list. delete_history: drop one saved list. propose_rule: file a rule proposal with evidence (the rule set itself is never edited by the plugin). proposals: list the filed proposals. decide_proposal: accept or reject a proposal (accepting returns a patch to apply by hand). delete_proposal: withdraw a proposal you filed (it leaves the candidate area). ask: question about the rules or the design. reset: clear the session.',
+          enum: ['status', 'import', 'sample', 'run', 'cancel', 'results', 'set_status', 'set_note', 'rules', 'history', 'load_history', 'delete_history', 'propose_rule', 'proposals', 'decide_proposal', 'delete_proposal', 'local_rules', 'analyze_proposal', 'ask', 'reset'],
+          description: 'status: session summary + books. import: load text/tsv/csv/json book list. sample: load the 12 demo records. run: screen books still pending, then retry failed ones. cancel: stop the running job. results: filtered verdict list. set_status: override one book. set_note: write the librarian\'s own note on one book. rules: rule documentation (the rule set version, its change log and the prompt). history: list saved lists. load_history: restore one saved list. delete_history: drop one saved list. propose_rule: file a rule proposal with evidence (the rule set itself is never edited by the plugin). proposals: list the filed proposals. decide_proposal: accept or reject a proposal (accepting returns a patch to apply by hand). delete_proposal: withdraw a proposal you filed (it leaves the candidate area). local_rules: report the rule overlay in force (the librarian\'s own edits, if any). analyze_proposal: ask the model for a change plan for the given proposals; it only proposes, the panel is where a change is confirmed and written. ask: question about the rules or the design. reset: clear the session.',
         },
         session_id: { type: 'string', description: 'Target list key. Defaults to the shared workbench list that the sidebar panel shows.' },
         text: { type: 'string', description: 'For import: pasted table text (TSV from Excel), CSV, or a JSON array of books.' },
@@ -1206,6 +1326,7 @@ export function apply(ctx) {
           description: 'For propose_rule: what the proposal asks for — exclude-type (a new content exclusion), loosen (relax an existing rule), param (a threshold), priority (publisher/class priority).',
         },
         proposal_id: { type: 'string', description: 'For decide_proposal / delete_proposal: the id of the proposal.' },
+        proposal_ids: { type: 'array', items: { type: 'string' }, description: 'For analyze_proposal: the proposals the model should turn into a change plan.' },
         decision: { type: 'string', enum: ['accepted', 'rejected', 'pending'], description: 'For decide_proposal: the review outcome.' },
         comment: { type: 'string', description: 'For decide_proposal: the review note.' },
         author: { type: 'string', description: 'For propose_rule: who files the proposal.' },
@@ -1263,6 +1384,10 @@ export function apply(ctx) {
           return operations.decideProposal({ ...base, id: args.proposal_id, decision: args.decision, comment: args.comment })
         case 'delete_proposal':
           return operations.deleteProposal({ ...base, id: args.proposal_id })
+        case 'local_rules':
+          return operations.localRules()
+        case 'analyze_proposal':
+          return operations.analyzeProposal({ ...base, proposalIds: args.proposal_ids })
         case 'ask':
           return operations.ask({ ...base, question: args.question })
         case 'reset':
